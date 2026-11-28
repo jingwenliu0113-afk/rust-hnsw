@@ -12,7 +12,7 @@
 latency and memory?**
 This project implements HNSW from scratch in Rust and measures it against hnswlib and FAISS through one Python batch
 interface, under comparison rules that were registered before the results were seen.
-Full specification: [`SPEC.md`](SPEC.md). Development log: [`NEXT.md`](NEXT.md).
+Full specification: [`SPEC.md`](SPEC.md).
 
 > The decision logs and the detailed documents are written in Traditional Chinese (see
 > [Documentation map](#documentation-map)). This README is the English entry point; [README.zh-TW.md](README.zh-TW.md)
@@ -1016,13 +1016,6 @@ entry point.
 | Figure provenance: each figure's SHA-256, source report and commit | [`docs/figures/README.md`](docs/figures/README.md) |
 | Every design decision (001–019, with addenda) | [`docs/decisions/`](docs/decisions/) (index: [`docs/decisions/README.md`](docs/decisions/README.md)) |
 | Third-party content and licenses | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
-| Work log and runbook (a record of the development process) | [`NEXT.md`](NEXT.md) |
-| AI collaboration rules: the working rules of the AI assistant (Claude Code) in this project (a record of the development process) | [`CLAUDE.md`](CLAUDE.md) |
-| Machine policy: the heavy lock and resource rules of the shared Mac (a record of the development process) | [`MACHINE_POLICY.md`](MACHINE_POLICY.md) |
-
-NEXT.md, CLAUDE.md and MACHINE_POLICY.md are records of the development process and are kept unchanged; they, and some
-decision logs, refer to the owner in the wording used while working with the AI assistant.
-
 **Key decisions** (complete index, with the dates of every addendum: [`docs/decisions/README.md`](docs/decisions/README.md);
 titles translated):
 

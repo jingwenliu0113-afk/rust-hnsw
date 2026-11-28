@@ -1,0 +1,6 @@
+# Exclude Python benchmark harness and test suite from GitHub language statistics
+# so the repository accurately reflects its zero-dependency Rust core + PyO3 crate.
+benchmarks/** linguist-vendored
+tests/** linguist-vendored
+scripts/** linguist-vendored
+examples/** linguist-documentation

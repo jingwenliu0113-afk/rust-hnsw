@@ -186,7 +186,7 @@ flowchart LR
 
 | 元件 | 做什麼 | decision |
 | --- | --- | --- |
-| `tools/with-mac-lock` | 以 `mkdir /tmp/ai-portfolio-mac-heavy.lock` 原子取得跨專案的 heavy lock，寫入 owner 資訊，結束或中斷時釋放。拿不到時以 exit 75 結束；不得刪除別人的 lock | [MACHINE_POLICY.md](../MACHINE_POLICY.md)、008 §1 |
+| `tools/with-mac-lock` | 以 `mkdir /tmp/ai-portfolio-mac-heavy.lock` 原子取得跨專案的 heavy lock，寫入 owner 資訊，結束或中斷時釋放。拿不到時以 exit 75 結束；不得刪除別人的 lock | 008 §1 |
 | `benchmarks/environment.py` | formal 前置檢查與 hygiene 紀錄的函式，由 `run.py` 呼叫。前置檢查：lock 由自己或祖先 process 持有、git 乾淨（含 untracked）、interpreter 是 repo 的 `.venv`、套件版本等於 pin、`BUILD_INFO` 為 opt-level 3 且沒有 debug assertions、binding 晚於 HEAD 與每個 tracked 的 Rust / binding 原始碼、資料集已登記且 SHA-256 相符、config 已 commit、AC 電源與電力條件。每個子 process 之前（load 等待之後）與最後一個子 process 之後重新確認 lock owner、HEAD、git 狀態、三個擴充模組的 SHA-256 與電力條件，不符就把 run 記為 `invalid` 並停止。只讀系統狀態，不修改系統設定，也不碰 lock | 008 §1、§2、§8–§10，014，018 |
 | `benchmarks/protocol.py` | 協定常數：重跑次數、warm-up、load 門檻 4.0 與等待上限 600 秒、背景 heavy workload 的門檻、電力條件（powermode 0 或 2、Apple 原廠 70W 或 140W 變壓器）。整份寫進每份 run.json | 008、014、017、018、019 §4 |
 | `benchmarks/machine_quiet.py` | 決定**開始的時機**：heavy lock 沒人持有、背景沒有瞬間 %CPU ≥ 50 的 process、1 分鐘 load < 4.0、GPU 使用率 ≤ 20%、系統記憶體 free ≥ 30%、（指定時）powermode 符合。GPU 與 RAM 兩項是專案作者 2026-10-16 要求加上的。run 是否有效仍由 runner 的協定判定 | 008 §2、014、016、019 §5 |

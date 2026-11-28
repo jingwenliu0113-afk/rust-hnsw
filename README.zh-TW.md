@@ -9,7 +9,7 @@
 [English](README.md) | **繁體中文**
 
 研究問題：哪些演算法與低階實作決策，真正決定 HNSW 的 recall、延遲與記憶體取捨？
-完整規格見 [`SPEC.md`](SPEC.md)；開發過程的工作日誌見 [`NEXT.md`](NEXT.md)。decision logs 與其他詳細文件都是繁體中文（導覽見[文件導覽](#文件導覽)）。
+完整規格見 [`SPEC.md`](SPEC.md)。decision logs 與其他詳細文件都是繁體中文（導覽見[文件導覽](#文件導覽)）。
 
 ## 60 秒看懂
 
@@ -674,12 +674,6 @@ mkdir -p results/profiles
 | 圖的出處：每張圖的 SHA-256、來源報告與 commit | [`docs/figures/README.md`](docs/figures/README.md) |
 | 每一項設計決定（001–019，含補記） | [`docs/decisions/`](docs/decisions/)（索引：[`docs/decisions/README.md`](docs/decisions/README.md)） |
 | 第三方內容與授權 | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
-| 工作日誌與執行手冊（開發過程的紀錄） | [`NEXT.md`](NEXT.md) |
-| AI 協作規則：AI 助理（Claude Code）在本專案的工作規則（開發過程的紀錄） | [`CLAUDE.md`](CLAUDE.md) |
-| 機器政策：共用 Mac 的 heavy lock 與資源規則（開發過程的紀錄） | [`MACHINE_POLICY.md`](MACHINE_POLICY.md) |
-
-NEXT.md、CLAUDE.md、MACHINE_POLICY.md 是開發過程的紀錄，保留原樣；這三份與部分 decision log 對專案作者的稱呼，沿用開發時與 AI 助理協作的用語。
-
 ## 目錄
 
 ```text

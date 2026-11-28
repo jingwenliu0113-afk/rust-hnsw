@@ -80,7 +80,7 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 
 - 依序執行：`cargo fmt --all --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test`（只跑零相依的 hnsw crate）、
   `maturin develop --release --uv -m python/Cargo.toml`、pytest；有 `.venv-embed` 時，另以 `HF_HUB_OFFLINE=1` 跑 EmbeddingGemma 2 的模型測試。
-- 這是 correctness 檢查，不需要 heavy lock（[MACHINE_POLICY.md](../MACHINE_POLICY.md)）。
+- 這是 correctness 檢查，不需要 heavy lock。
 - 最後一次記錄的結果（NEXT.md 中 2026-10-19 的公開檢查）：工作目錄 pytest 1188 passed、3 skipped；乾淨的 clone 1131 passed、60 skipped（57 個是需要本機報告的核對）。
   `.venv-embed` 最後一次記錄的是 16 passed（019 第一則補記，commit dca22c9；當時 rustfmt、clippy、cargo test 也都通過）。
   乾淨 checkout（沒有本機報告、沒有 `.venv-embed`）目前的數量，見 GitHub Actions 的 CI（`.github/workflows/ci.yml`）在 `main` 上最近一次的執行紀錄。
@@ -189,7 +189,7 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
   接 AC 電源，電力模式為自動（0）或高效能（2），而且在 run 內不得改變；同一個資料集的 formal run 用同一個電力模式（016），一份報告只合併同一個變壓器的 run（018）。
   沒有這類變壓器資訊的機器（例如桌上型 Mac）通過不了前置檢查（依程式判斷，沒有實測）。
   專案作者的條件：GloVe 是高效能模式與 70W（協定 008-v2），文字是高效能模式與 140W（008-v4）。
-- **heavy lock**：經由 `./tools/with-mac-lock`（`formal_launcher.sh` 會自動取得）。拿不到就不跑，不得刪除別人的 lock（[MACHINE_POLICY.md](../MACHINE_POLICY.md)）。
+- **heavy lock**：經由 `./tools/with-mac-lock`（`formal_launcher.sh` 會自動取得）。拿不到就不跑，不得刪除別人的 lock。
 - **程式與環境**：git 乾淨（含 untracked 檔案）；interpreter 是 repo 的 `.venv`；hnswlib、faiss-cpu、numpy、maturin 的版本等於 `requirements-dev.txt`；
   binding 由乾淨 HEAD 上的 `./scripts/test.sh` 編譯（晚於 HEAD 與每個 tracked 的原始碼）；資料集已登記且 SHA-256 相符（B）；config 已 commit（12 份都已 commit）。
 - **人工確認**：家目錄中的 cargo 設定檔（例如 `~/.cargo/config.toml`）中的 `[profile]` 無法從 binary 得知，要確認沒有這類設定（008 §11）。
