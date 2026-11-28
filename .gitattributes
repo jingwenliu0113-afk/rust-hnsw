@@ -1,6 +1,4 @@
-# Exclude Python benchmark harness and test suite from GitHub language statistics
-# so the repository accurately reflects its zero-dependency Rust core + PyO3 crate.
-benchmarks/** linguist-vendored
-tests/** linguist-vendored
-scripts/** linguist-vendored
-examples/** linguist-documentation
+# Mark Python benchmark harness, test suite, and shell scripts as vendored
+# so GitHub Linguist reports the core Rust crate + PyO3 binding accurately.
+*.py linguist-vendored
+*.sh linguist-vendored
