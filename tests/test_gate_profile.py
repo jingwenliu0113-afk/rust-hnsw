@@ -230,13 +230,13 @@ def test_cli_plan_and_check(tmp_path, capsys, monkeypatch):
 
 def test_only_the_profiled_code_is_compared_with_the_formal_commits():
     # 017 改了 runner 的有效性規則（run.py、protocol.py、environment.py），但被取樣的程式沒有變（015 補記）。
-    assert gate_profile.changed_profiled_files("f077de9", "41e4ea0") == []
+    assert gate_profile.changed_profiled_files("72b3531", "7d7b34a") == []
     for path in ("benchmarks/run.py", "benchmarks/protocol.py", "benchmarks/environment.py", "benchmarks/profile.py"):
         assert path not in gate_profile.PROFILED_PATHS
-    # ddcb27d → 7961673 新增了 HNSW（crates/）：真的有差異時要列出。
-    assert any(name.startswith("crates/") for name in gate_profile.changed_profiled_files("ddcb27d", "7961673"))
+    # 51bc8f1 → 543b9d3 新增了 HNSW（crates/）：真的有差異時要列出。
+    assert any(name.startswith("crates/") for name in gate_profile.changed_profiled_files("51bc8f1", "543b9d3"))
     with pytest.raises(PlanError, match="cannot compare"):
-        gate_profile.changed_profiled_files("0" * 40, "41e4ea0")
+        gate_profile.changed_profiled_files("0" * 40, "7d7b34a")
 
 
 def test_an_empty_ranking_is_not_evidence(tmp_path):

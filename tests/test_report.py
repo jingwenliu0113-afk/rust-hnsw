@@ -597,11 +597,11 @@ def test_runs_from_different_commits_merge_only_without_code_changes():
 
 
 def test_changed_measurement_files_compares_real_commits():
-    # cc900e5 → 2c8543f 改了 environment.py（記錄電力狀態）；8958f33 → 746c1d0 只改文件與 config。
-    assert changed_measurement_files("cc900e5", "2c8543f") == ["benchmarks/environment.py"]
-    assert changed_measurement_files("8958f33", "746c1d0") == []
+    # ab26094 → 365e59d 改了 environment.py（記錄電力狀態）；365e59d → 3e0538b 只改文件與 config。
+    assert changed_measurement_files("ab26094", "365e59d") == ["benchmarks/environment.py"]
+    assert changed_measurement_files("365e59d", "3e0538b") == []
     with pytest.raises(ReportError, match="cannot compare"):
-        changed_measurement_files("0" * 40, "746c1d0")
+        changed_measurement_files("0" * 40, "3e0538b")
 
 
 def test_auxiliary_scaling_reads_only_the_fixed_cell():
@@ -650,15 +650,15 @@ def test_the_rust_extension_hash_is_not_a_merge_condition():
 
 
 def test_the_default_commit_comparison_uses_git():
-    first = make_record([curve("rust-hnsw", RUST_CURVE, seed=1)], metadata=make_metadata(commit="cc900e5"))
-    second = make_record([curve("rust-hnsw", RUST_CURVE, seed=2)], metadata=make_metadata(commit="2c8543f"))
+    first = make_record([curve("rust-hnsw", RUST_CURVE, seed=1)], metadata=make_metadata(commit="ab26094"))
+    second = make_record([curve("rust-hnsw", RUST_CURVE, seed=2)], metadata=make_metadata(commit="365e59d"))
     with pytest.raises(ReportError, match="environment.py"):
         build_report([first, second])
 
 
 def test_the_diff_is_between_the_two_commits_not_the_worktree():
-    # f37ce6c → cc900e5 只改 report.py；之後的 2c8543f 才改 environment.py。
-    assert changed_measurement_files("f37ce6c", "cc900e5") == []
+    # ec455a8 → ab26094 只改 report.py；之後的 365e59d 才改 environment.py。
+    assert changed_measurement_files("ec455a8", "ab26094") == []
 
 
 MEASUREMENT_013 = ["crates/hnsw/src/lib.rs", "python/src/lib.rs", "Cargo.toml", "Cargo.lock", "requirements-dev.txt",
