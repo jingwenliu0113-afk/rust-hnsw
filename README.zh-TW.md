@@ -25,13 +25,14 @@
     看到結果之後的觀察（不是判讀）：同 ef、同 recall 時，hnswlib 在 GloVe 上快 1.15–1.35 倍，在文字上只快 6–7%。
   - profiling（觀察，沒有以介入實驗驗證）：100 維時，把距離 kernel 拆出不 inline 後（Advanced C 的 F 臂），search 有 43.9% 的 self time 在 visited set（`std::collections::HashSet`，預設的 SipHash hasher；Core 的 binary 中 `search_layer` 同時把距離與 `HashMap::insert` inline 進來占 82.9%，另 rehash 占 8.6%）；768 維時距離計算占絕大部分。
   - **Advanced C（SQ8 vector quantization）**：專案作者依 SPEC 的特例決定進入，**不代表 Gate 通過**。
-    H1a 成立、H1b 成立、H1c 成立、H1d 一致、**H1 整體成立**；**H2 成立**（SQ8 的 recall 損失主要來自最終排序，不是走訪）；一致性檢查 C1–C8 全部通過。
+    **H2 成立**（SQ8 的 recall 損失主要來自最終排序，不是走訪）。**H1 整體在 2026-11-29/30 的全套重跑中成立**；
+    事先登記的 10 月正式 run 因背景負載只剩 2 個 GloVe 乾淨配對，判定為無法判定（019）。重跑的原因與條件差異見 decision 020。
     主要記憶體指標 M_014：文字 319.4 → 99.6 MiB、GloVe 102.2 → 74.0 MiB；事先登記的讀法下，S 對 F 在 GloVe 0.90 為 `sq8_faster`，在 GloVe 0.95 與文字上都是 `within_quantization`（見 [Advanced C](#advanced-cvector-quantizationdecision-019)）。
 - **驗證範圍與限制**：
-  - 一台 Apple M4 Pro（macOS 27.0.1）、單執行緒、主要 n = 100,000。全套 22 份正式 run（Core 12 份、Advanced C 10 份）都在 commit `61ceae1`、協定 008-v5、Apple 140W 變壓器與高效能模式下乾淨完成。量測用到 macOS 專屬的系統介面，沒有在其他平台執行。
+  - 一台 Apple M4 Pro（macOS 27.2.1）、單執行緒、主要 n = 100,000。全套 22 份正式 run（Core 12 份、Advanced C 10 份）都在 commit `61ceae1`、協定 008-v5、Apple 140W 變壓器與高效能模式下完成，沒有失敗的 run。量測用到 macOS 專屬的系統介面，沒有在其他平台執行。
   - 沒有做 Advanced A、B 與任何 Optional（SIMD、平行建置、x86 等）；見[限制、沒做的事與 Future work](#限制沒做的事與-future-work)。
   - 正式報告與原始 run 不進版控；關鍵表格逐值轉錄在 [`docs/results.md`](docs/results.md)。
-- **狀態（2026-11-30）**：Core 與 Advanced C 都已完成，全套 22 份正式 run 乾淨完成，Advanced 已封版。
+- **狀態（2026-11-30）**：Core 與 Advanced C 都已完成，全套 22 份正式 run 都完成、沒有失敗（2026-11-29/30 重跑，decision 020），Advanced 已封版。
 
 ## 目前狀態
 
@@ -90,7 +91,7 @@ SPEC 規定進入 Advanced 的四個條件。判讀依事先登記的 decision 0
   - 三者建出的 graph 不等價：FAISS 的新點在 layer 0 最多選 2M 個鄰居、插入順序也不是 row 順序（007 §4）。所以同 (M, efC, ef) 的 recall 曲線與 build time 不能直接對照，build time 只作描述。
   - rust-hnsw 的 insert 與 query 內部會再正規化一次，對自己略為不利（002）。
   - hnswlib 結果不足 k 時整批 raise，adapter 不改成逐筆查詢；FAISS 在 `efSearch < k` 時語意不同，所以 runner 強制 `ef ≥ k`（007）。
-- **機器與條件**：所有正式量測都在同一台 Apple M4 Pro（8P + 4E）、48 GB、macOS 27.0.1 上，在 Mac heavy lock 下、AC 電源（Apple 140W 變壓器）、高效能電力模式（`powermode 2`）、commit `61ceae1` 執行（decision 014、016–019）。
+- **機器與條件**：所有正式量測都在同一台 Apple M4 Pro（8P + 4E）、48 GB、macOS 27.2.1 上，在 Mac heavy lock 下、AC 電源（Apple 140W 變壓器）、高效能電力模式（`powermode 2`）、commit `61ceae1` 執行（decision 014、016–019）。
 
 **SPEC 的指標在哪裡**：
 
@@ -152,7 +153,7 @@ SPEC Core 3。以 smoke 模式在真實資料上確認：三個實作的 Recall@
 
 ## 正式結果：glove-100-angular（標準 ANN 資料集）
 
-條件：Apple M4 Pro（8P + 4E）、48 GB、macOS 27.0.1；協定 008-v5、高效能電力模式、Apple 140W、Mac heavy lock、commit `61ceae1`；三個實作都透過同一層
+條件：Apple M4 Pro（8P + 4E）、48 GB、macOS 27.2.1；協定 008-v5、高效能電力模式、Apple 140W、Mac heavy lock、commit `61ceae1`；三個實作都透過同一層
 Python batch interface、單執行緒（decision 002、008）。8 份 formal config（decision 013）、21 個 build × 3 個實作、0 個排除的 run，完整報告由
 `benchmarks/report.py` 產生（`results/` 不進版控）。所有讀值依事先登記的 decision 010：id-based Recall@10、跨 seed median、
 frontier 取點不內插、有 hygiene 標記的點不進入主要讀值。
@@ -312,6 +313,8 @@ heavy lock、formal 的電力與背景條件。12 次取樣都通過 `gate_profi
 | quantization frontier，S 對 F（文字 0.90 / 0.95） | `within_quantization` / `within_quantization` | |
 | quantization frontier，Q 對 P（GloVe 0.90 / 0.95；文字 0.90 / 0.95） | `fp32_faster` / `fp32_faster`；`within_quantization` / `within_quantization` | 10 份 Advanced C run 都是 0 個 hygiene 標記，包含與排除被標記 build 的判讀完全相同 |
 
+此表為重跑結果（decision 020）。事先登記的 10 月正式 run（019）中 H1b、H1c、H1d 無法判定，H1 整體無法判定；H2 成立。
+
 quantization frontier 的判讀沿用 015 的 QPS 範圍與 seed 範圍規則（019 §6），是事先登記的描述性判讀，不是假設；這裡的 `within_quantization` 同樣指 ef 梯子的解析度，不是指 SQ8。
 
 - **一致性檢查**：
@@ -396,7 +399,7 @@ quantization frontier 的判讀沿用 015 的 QPS 範圍與 seed 範圍規則（
 
 **整體的限制**
 
-- **單一機器、單執行緒**：所有正式量測都在一台 Apple M4 Pro（8P + 4E）、48 GB、macOS 27.0.1 上，build 與 search 都是單執行緒。
+- **單一機器、單執行緒**：所有正式量測都在一台 Apple M4 Pro（8P + 4E）、48 GB、macOS 27.2.1 上，build 與 search 都是單執行緒。
   runner 用到 macOS 專屬的介面（phys_footprint、`sample`、`pmset`、`otool` 等），沒有在其他平台執行過；formal 模式只接受 Apple 原廠 70W 或 140W 變壓器。
 - **規模**：主要結論在 n = 100,000。向上到 300,000 與 1,183,514（GloVe）或向下到 10,000 與 30,000（文字）的 scaling 只有 (16, 200) 單一 seed，且 GloVe 在 300k 與 1,183,514 的 0.99 超過本批設定的最大 ef（記為「未達到」）。
 - **文字的 query 是文件，不是問句**：base 與 query 都以 model card 建議的 document 格式 `title: {文章標題} | text: {passage}` 產生 embedding，所以文字 workload 是「以 held-out 文件查詢相近文件」，不是自然語言問句對文件的檢索（[decision 011](docs/decisions/011-datasets.md) §3.4），結論也只代表這個分布（011）。RAG 是以自然語言問句檢索 passage，屬於 query / document 不對稱的 workload，不在 Core 的範圍內（011）。所以文字結果不是 RAG 的實測操作點：同一個 ef 的 recall，以及達到某個 recall 目標所需的 ef 與 QPS，在那裡都可能不同，要另一組問句 workload 才能量。
@@ -442,7 +445,7 @@ quantization frontier 的判讀沿用 015 的 QPS 範圍與 seed 範圍規則（
 
   - 015 不是「在任何 formal run 之前」寫的：撰寫時早期 GloVe formal 1–4 已完成，撰寫者只看過這些 run 的狀態、hygiene 標記與背景工作的診斷紀錄，沒有看過 recall、QPS、latency、build time 或記憶體。
   - 019 用到 Core 的正式結果（e\* 與 ef 梯子）；這對 Core 是看過結果之後、對 C 是事前資訊，019 照實記錄。019 也揭露 M_relief 的提議參考了 Core 看到結果之後的觀察；主要記憶體指標在 019 commit 之前就決定維持 M_014。
-  - 在所有規則與程式碼凍結之後，全套 22 份正式 config（Core 12 份、Advanced C 10 份）、Gate profiling 與 Advanced C 診斷 / profiling 於同一個乾淨 commit（`61ceae1`、協定 008-v5、Apple 140W 變壓器、高效能模式）完整重跑，沒有修改任何已登記的門檻、格點或判定規則。
+  - 在所有規則與程式碼凍結之後，全套 22 份正式 config（Core 12 份、Advanced C 10 份）、Gate profiling 與 Advanced C 診斷 / profiling 於同一個乾淨 commit（`61ceae1`、協定 008-v5、Apple 140W 變壓器、高效能模式）完整重跑，沒有修改任何已登記的門檻、格點或判定規則。這次重跑是專案作者看過 10 月的結果之後才批准的，不是事先登記的實驗；10 月的判定照原樣保留（019），原因與條件差異見 [decision 020](docs/decisions/020-full-formal-rerun.md)。
 - **報告工具防止挑選有利結果**：
   - `report.py` 與 `quant_report.py` 會拒絕：缺少或重複的 formal config、同一份 config 另有沒交出的 run、沒以 `--excluded` 列出的失敗 run、不同協定版本、變壓器或電力模式的合併（013 補記、014、018）。所以不能只挑比較有利的 run。
 - **不成立的判定照實寫**：Gate 條件 3 依 015 不成立，進入 Advanced C 明確記為專案作者的決定，而不是宣稱 Gate 通過。
@@ -552,11 +555,11 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 | Advanced C 的不計時診斷與 smoke 核對 | `tests/test_quant_diag.py`、`test_quant_smoke.py` | Python 34 |
 | 資料準備（manifest、checksum、frozen ground truth、文字 corpus 的切分、embedding） | `tests/test_dataprep.py`、`test_prepare_text.py`、`test_text_corpus.py`、`test_embed_text.py` | Python 38 |
 | Demo 必須能跑 | `tests/test_examples.py` | Python 2 |
-| `docs/results.md` 與本機報告逐項一致，而且不含本機路徑 | `tests/test_results_doc.py` | Python 35 |
-| 兩份 README 與 `docs/results.md` 一致、彼此一致；公開文件的相對連結與錨點都存在，而且不含本機路徑或 email | `tests/test_readme_claims.py` | Python 29 |
-| **合計** | | **Rust 130、Python 711** |
+| `docs/results.md` 與本機報告逐項一致，而且不含本機路徑 | `tests/test_results_doc.py` | Python 38 |
+| 兩份 README 與 `docs/results.md` 一致、彼此一致；公開文件的相對連結與錨點都存在，而且不含本機路徑或 email | `tests/test_readme_claims.py` | Python 31 |
+| **合計** | | **Rust 130、Python 716** |
 
-- pytest 實際收集的項目比定義數多（`parametrize`）。`./scripts/test.sh` 在工作目錄（含本機報告）為 1188 passed、3 skipped；乾淨的 clone 為 1131 passed、60 skipped（其中 57 個 skip 是需要本機報告的核對）；`.venv-embed` 為 16 passed。乾淨 checkout（沒有本機報告、沒有 `.venv-embed`）目前的數量，見 CI 在 `main` 上最近一次的執行紀錄（頁首的 badge 顯示它）。
+- pytest 實際收集的項目比定義數多（`parametrize`）。`./scripts/test.sh` 在工作目錄（含本機報告）為 1196 passed、3 skipped；乾淨的 clone 為 1137 passed、62 skipped（其中 59 個 skip 是需要本機報告的核對）；`.venv-embed` 為 16 passed。乾淨 checkout（沒有本機報告、沒有 `.venv-embed`）目前的數量，見 CI 在 `main` 上最近一次的執行紀錄（頁首的 badge 顯示它）。
 - **會 skip 的情況**：
   - 主 `.venv` 沒有 torch 與 sentence-transformers：`test_embed_text.py` 的 3 個模型測試 skip；`.venv-embed` 的本機快取沒有該 model revision 時也會 skip。
   - 沒有 macOS 的 `sample`：`test_profile_driver.py` 的 2 個測試 skip。
@@ -654,7 +657,7 @@ mkdir -p results/profiles
 | 架構：資料流、量測隔離、hygiene 與 lock、模組對照、Advanced C 的臂如何共用同一張圖 | [`docs/architecture.md`](docs/architecture.md) |
 | 重現：分層的步驟、時間、平台限制、環境版本 | [`docs/reproduce.md`](docs/reproduce.md) |
 | 圖的出處：每張圖的 SHA-256、來源報告與 commit | [`docs/figures/README.md`](docs/figures/README.md) |
-| 每一項設計決定（001–019，含補記） | [`docs/decisions/`](docs/decisions/)（索引：[`docs/decisions/README.md`](docs/decisions/README.md)） |
+| 每一項設計決定（001–020，含補記） | [`docs/decisions/`](docs/decisions/)（索引：[`docs/decisions/README.md`](docs/decisions/README.md)） |
 | 第三方內容與授權 | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
 
 ## 目錄
@@ -680,7 +683,7 @@ scripts/probe_reusable_memory.py  重現 macOS 上「已釋放的大型配置仍
 scripts/probe_core_codegen.py     比對兩個 commit 中 Core 函式的機器碼（019 補記，只描述）
 tools/with-mac-lock        正式 benchmark 用的 Mac heavy lock
 examples/                  API 的 Demo（synthetic 資料，數字不是研究結果）
-docs/decisions/            decision logs 001–019（繁體中文）
+docs/decisions/            decision logs 001–020（繁體中文）
 docs/figures/              README 用的圖（出處見 docs/figures/README.md）
 docs/results.md            正式報告關鍵表格的轉錄
 docs/architecture.md       架構與資料流
@@ -714,6 +717,7 @@ THIRD_PARTY_NOTICES.md     第三方內容的來源與授權（不在 BSD-3-Clau
 - [017 取消電量下降的作廢規則（協定 008-v3）](docs/decisions/017-remove-battery-drop-rule.md)
 - [018 允許 Apple 原廠 140W 變壓器（協定 008-v4）](docs/decisions/018-allow-140w-adapter.md)
 - [019 Advanced C：vector quantization 的假設、表示與評測協定（事先登記）](docs/decisions/019-advanced-c-vector-quantization.md)
+- [020 全套 formal 重跑（專案作者批准，看過 019 的結果之後）](docs/decisions/020-full-formal-rerun.md)
 
 ## 授權
 

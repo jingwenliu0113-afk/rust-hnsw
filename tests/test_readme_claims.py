@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOC_PATH = ROOT / "docs" / "results.md"
 READMES = {"en": ROOT / "README.md", "zh": ROOT / "README.zh-TW.md"}
 LANGS = tuple(READMES)
-# 要公開的文件（decision log 001–019 不在這裡：它們是開發紀錄，保留原樣）。
+# 要公開的文件（decision log 001–020 不在這裡：它們是開發紀錄，保留原樣）。
 PUBLIC_DOCS = (
     "README.md",
     "README.zh-TW.md",
@@ -30,6 +30,7 @@ PUBLIC_DOCS = (
     "docs/reproduce.md",
     "docs/figures/README.md",
     "docs/decisions/README.md",
+    "docs/history-map.md",
     "THIRD_PARTY_NOTICES.md",
     "LICENSE",
 )
@@ -625,7 +626,34 @@ def test_both_languages_quote_the_same_numbers_in_each_table(label, zh_header, e
 def test_at_a_glance_matches_the_60_second_summary():
     zh = section(readme("zh"), "60 秒看懂")
     en = section(readme("en"), "At a glance")
-    assert number_tokens(zh) == number_tokens(en)
+    # 月份：英文寫月名（October），中文寫數字（10 月）；比對前換成同一種寫法。
+    assert number_tokens(zh) == number_tokens(en.replace("October", "10"))
+
+
+def test_october_verdict_note_follows_the_verdict_table():
+    """判定表只放重跑的結果（decision 020）；表的正下方交代事先登記的 10 月判定（019）。"""
+    note = {"en": "The table shows the re-run (decision 020).", "zh": "此表為重跑結果（decision 020）。"}
+    for lang in LANGS:
+        lines = readme(lang).splitlines()
+        header = [i for i, line in enumerate(lines) if line.startswith("| " + " | ".join(VERDICT_HEADER[lang]) + " |")]
+        assert len(header) == 1, lang
+        i = header[0]
+        while lines[i].startswith("|"):
+            i += 1
+        following = [line for line in lines[i:i + 3] if line.strip()]
+        assert following and following[0].startswith(note[lang]), (lang, following[:1])
+    assert (ROOT / "docs" / "decisions" / "020-full-formal-rerun.md").exists()
+
+
+MACOS = re.compile(r"macOS (\d+\.\d+\.\d+)")
+
+
+def test_one_macos_version_across_the_public_docs():
+    """README 兩份、docs/results.md 與 docs/reproduce.md 寫的 macOS 版本相同（與 run.json 的核對在 test_results_doc.py）。"""
+    found = {doc: set(MACOS.findall((ROOT / doc).read_text()))
+             for doc in ("README.md", "README.zh-TW.md", "docs/results.md", "docs/reproduce.md")}
+    assert all(found.values()), found
+    assert len(set().union(*found.values())) == 1, found
 
 
 REPORTS = [f"results/reports/{n}/report.md" for n in (*CORE, "quant-glove", "quant-text")]
@@ -714,8 +742,9 @@ def test_no_local_paths_or_personal_data(doc):
         assert bad not in text, (doc, bad)
     assert not EMAIL.findall(text), (doc, EMAIL.findall(text))
     # 對專案作者的稱呼：繁中寫「專案作者」、英文寫 the owner / the author。
-    # docs/decisions/README.md 逐字引用 decision 的標題（其中有開發時的用語），並在該檔說明，所以不檢查用語。
-    if doc != "docs/decisions/README.md":
+    # docs/decisions/README.md 逐字引用 decision 的標題、docs/history-map.md 逐字引用 commit 的標題（其中有開發時的用語），
+    # 所以不檢查用語。
+    if doc not in ("docs/decisions/README.md", "docs/history-map.md"):
         for word in ("使用者", "the user", "The user"):
             assert word not in text, (doc, word)
 
@@ -724,7 +753,11 @@ QUALIFIERS = {
     "en": [
         "does not mean the Gate passed",
         "Entering Advanced C was the owner's decision on 2026-10-16 under this special case",
-        "H1a holds, H1b holds, H1c holds, H1d is consistent, H1 overall holds; H2 holds",
+        "H1 overall holds in the full re-run of 2026-11-29/30; in the pre-registered October runs it was undetermined",
+        "The table shows the re-run (decision 020). In the pre-registered October runs (019), H1b, H1c and H1d were "
+        "undetermined, so H1 overall was undetermined; H2 held.",
+        "all 22 formal runs completed without failures (re-run on 2026-11-29/30, decision 020)",
+        "The owner approved this re-run after seeing the October results, so it is not pre-registered",
         "the record only proves that they did not belong to this run",
         "unrelated to Advanced C's vector quantization (SQ8)",
         "an observation, not validated by an intervention",
@@ -740,7 +773,11 @@ QUALIFIERS = {
     "zh": [
         "不代表 Gate 通過",
         "進入 Advanced C 是專案作者 2026-10-16 依這個特例做的決定",
-        "H1a 成立、H1b 成立、H1c 成立、H1d 一致、H1 整體成立；H2 成立",
+        "H1 整體在 2026-11-29/30 的全套重跑中成立",
+        "事先登記的 10 月正式 run 因背景負載只剩 2 個 GloVe 乾淨配對，判定為無法判定（019）",
+        "此表為重跑結果（decision 020）。事先登記的 10 月正式 run（019）中 H1b、H1c、H1d 無法判定，H1 整體無法判定；H2 成立。",
+        "全套 22 份正式 run 都完成、沒有失敗（2026-11-29/30 重跑，decision 020）",
+        "這次重跑是專案作者看過 10 月的結果之後才批准的，不是事先登記的實驗",
         "紀錄只證明它們不屬於本次 run",
         "與 Advanced C 的 vector quantization（SQ8）無關",
         "觀察，沒有以介入實驗驗證",

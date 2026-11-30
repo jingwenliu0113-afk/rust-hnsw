@@ -15,9 +15,9 @@
 | **A. 測試與 Demo** | macOS（Apple Silicon）、Rust、uv、Python 3.13 | 沒有正式記錄；019 §12 把 2–3 次 `./scripts/test.sh` 估為約 0.3 h | correctness 測試、binding、Demo、runner 本身 |
 | **B. 資料準備** | 網路（ann-benchmarks、Hugging Face，都是匿名下載）、`.venv-embed` | GloVe 約 8 分鐘；文字 pilot + 100k 的 CPU fp32 embedding 合計約 2.5–3 h（011、012） | 資料檔與 manifest 的 SHA-256 |
 | **C. 真實資料的 correctness smoke** | B 的資料集 | GloVe 100k 約 602 s、文字 pilot 約 159 s（013 的成本模型核對，都是 smoke） | recall 隨 efSearch 沒有系統性惡化、結果格式 |
-| **D. Core formal** | 只限 macOS，Apple 原廠 70W 或 140W 變壓器、heavy lock、閒置的機器 | 12 份 config，閒置機器實測約 10 h（負載下的上限估計 19.2 h，013） | 正式 run；數字與機器有關 |
+| **D. Core formal** | 只限 macOS，Apple 原廠 70W 或 140W 變壓器、heavy lock、閒置的機器 | 12 份 config，實測約 10 h（開跑前的閒置 load 量測為 `not_idle`，以 `--skip-idle` 執行，020；負載下的上限估計 19.2 h，013） | 正式 run；數字與機器有關 |
 | **E. Gate profiling** | D 的 formal run | 每個實作 search 30 s、build 300 s 的取樣（015 §2） | 時間花在哪裡 |
-| **F. Advanced C** | D 的 Core run（`quant_report.CORE_RUNS` 登記的 4 個）、與 D 相同的條件 | 閒置機器實測（含 smoke、10 份 formal、診斷與 profiling）約 4.5 h（019 §12 中央估計約 5.8 h） | C 的判定表 |
+| **F. Advanced C** | D 的 Core run（`quant_report.CORE_RUNS` 登記的 4 個）、與 D 相同的條件 | 實測（含 smoke、10 份 formal、診斷與 profiling）約 4.5 h（formal 以 `--skip-idle` 執行，020；019 §12 中央估計約 5.8 h） | C 的判定表 |
 | **G. 報告與 README 圖** | `results/runs/`（不公開） | 數秒 | 報告與全部 12 張圖的逐位元重產 |
 
 ## 環境版本
@@ -26,7 +26,7 @@
 
 | 項目 | 版本 | 來源 |
 | --- | --- | --- |
-| OS | macOS 27.0.1（build 26A434），arm64 | run.json |
+| OS | macOS 27.2.1（build 26B131），arm64 | run.json |
 | 機器 | Apple M4 Pro（8 個 P core、4 個 E core），48 GB RAM | run.json |
 | Rust | rustc 1.99.0（b940084d7 2026-09-28）；edition 2024 至少需要 1.85 | `rust_hnsw.BUILD_INFO`（run.json）、`Cargo.toml` |
 | PyO3 / rust-numpy | 0.29.3 / 0.29.0 | `Cargo.lock` |
@@ -224,7 +224,7 @@ mkdir -p results/batches
 
 ### 時間
 
-- 013 的估計：12 份 config、38 個 build、負載下的上限約 19.2 h（GloVe 11.3 h、文字 7.9 h）；專案作者在閒置機器上的實測合計約 10 h（2026-11-29 16:42 – 11-30 02:38 UTC，12 份一次完成，0 個失敗 run）。
+- 013 的估計：12 份 config、38 個 build、負載下的上限約 19.2 h（GloVe 11.3 h、文字 7.9 h）；專案作者的實測合計約 10 h（2026-11-29 16:42 – 11-30 02:47 UTC，12 份一次完成，0 個失敗 run）。開跑前的閒置 load 量測為 `not_idle`，以 `--skip-idle` 執行（020）。
 - 報告的產生見 G。報告會拒絕：缺少或重複的 formal config、同一份 config 另有沒交出的 complete / incomplete run、沒以 `--excluded` 列出的失敗 run、
   不同的協定版本、電力模式或變壓器，以及版本或量測程式不同的 run（013 補記）。
 

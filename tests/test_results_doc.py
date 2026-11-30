@@ -149,6 +149,14 @@ def test_doc_marks_post_hoc_descriptions_and_owner_decision():
     assert "與 Advanced C 的 vector quantization（SQ8）無關" in text
 
 
+def test_doc_says_it_is_the_rerun_and_links_the_october_version():
+    """本頁是重跑的結果（decision 020）；開頭連到事先登記的 10 月版本（commit 61ceae1 的 docs/results.md）。"""
+    head = "\n".join(doc_text().splitlines()[:5])
+    assert "本頁是 2026-11-29/30 的全套重跑結果（decision 020）" in head
+    assert "https://github.com/jingwenliu0113-afk/rust-hnsw/blob/61ceae1/docs/results.md" in head
+    assert (ROOT / "docs" / "decisions" / "020-full-formal-rerun.md").exists()
+
+
 # ---------------------------------------------------------------- 來源
 
 
@@ -193,6 +201,31 @@ def test_run_list_commits_and_configs_match_run_records():
         assert rec["protocol"]["version"] == r[4]
         assert rec["metadata"]["git"]["commit"].startswith(r[5].strip("`"))
         assert rec["metadata"]["git"]["status"] == ""
+
+
+def _product_version(rec: dict) -> str:
+    lines = rec["metadata"]["machine"]["os_version"].splitlines()
+    return next(line.split(":", 1)[1].strip() for line in lines if line.startswith("ProductVersion"))
+
+
+def test_machine_line_matches_run_records():
+    """「所有正式 run 都在同一台機器上」一句的 macOS 版本等於每個 run.json 記錄的版本。"""
+    (stated,) = re.findall(r"所有正式 run 都在同一台機器上（`run.json`：Apple M4 Pro、macOS (\d+\.\d+\.\d+)、", doc_text())
+    versions = {_product_version(run_json(r[1].strip("`"))) for r in doc_table("runs")}
+    assert versions == {stated}
+
+
+def test_reproduce_core_formal_span_matches_run_records():
+    """docs/reproduce.md 的 Core formal 實測時段（UTC，到分鐘）等於 12 份 Core run 最早的開始與最晚的結束。"""
+    from datetime import datetime, timezone
+
+    core = [run_json(r[1].strip("`")) for r in doc_table("runs") if r[0] in CORE]
+    assert len(core) == 12
+    utc = lambda t: datetime.fromtimestamp(t, timezone.utc)  # noqa: E731
+    start = utc(min(rec["metadata"]["start"]["time"] for rec in core))
+    end = utc(max(rec["metadata"]["end"]["time"] for rec in core))
+    span = f"{start:%Y-%m-%d %H:%M} – {end:%m-%d %H:%M} UTC"
+    assert span in (ROOT / "docs" / "reproduce.md").read_text(), span
 
 
 # ---------------------------------------------------------------- Core

@@ -1,4 +1,2 @@
-# Mark Python benchmark harness, test suite, and shell scripts as vendored
-# so GitHub Linguist reports the core Rust crate + PyO3 binding accurately.
-*.py linguist-vendored
-*.sh linguist-vendored
+*.py linguist-detectable=false
+*.sh linguist-detectable=false

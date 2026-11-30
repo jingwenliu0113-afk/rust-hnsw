@@ -47,20 +47,21 @@ Full specification: [`SPEC.md`](SPEC.md).
     82.9% plus 8.6% rehash); at 768-d, distance computation dominates.
   - **Advanced C (SQ8 vector quantization)**: entered by the owner's decision under a special case in the SPEC; this
     **does not mean the Gate passed**.
-    H1a holds, H1b holds, H1c holds, H1d is consistent, **H1 overall holds**; **H2 holds** (SQ8's recall loss comes
-    mainly from the final ranking, not from traversal); consistency checks C1–C8 all pass.
+    **H2 holds** (SQ8's recall loss comes mainly from the final ranking, not from traversal). **H1 overall holds** in
+    the full re-run of 2026-11-29/30; in the pre-registered October runs it was undetermined because background load
+    left only 2 clean GloVe pairs (019). Why the suite was re-run and how the conditions differ: decision 020.
     The primary memory metric M_014 goes from 319.4 → 99.6 MiB on text and 102.2 → 74.0 MiB on GloVe; under the
     pre-registered reading, S vs F is `sq8_faster` at GloVe 0.90 and `within_quantization` at GloVe 0.95 and on text
     (see [Advanced C](#advanced-c-vector-quantization-decision-019)).
 - **What is and is not validated.**
-  - One Apple M4 Pro (macOS 27.0.1), single-threaded, mainly n = 100,000. All 22 formal runs (12 Core, 10 Advanced C)
-    completed cleanly on commit `61ceae1` under protocol 008-v5 with an Apple 140W adapter and high-power mode. The
-    measurements use macOS-specific system interfaces and were not run on any other platform.
+  - One Apple M4 Pro (macOS 27.2.1), single-threaded, mainly n = 100,000. All 22 formal runs (12 Core, 10 Advanced C)
+    completed without failures on commit `61ceae1` under protocol 008-v5 with an Apple 140W adapter and high-power mode.
+    The measurements use macOS-specific system interfaces and were not run on any other platform.
   - Advanced A, B and every Optional item (SIMD, parallel build, x86, …) were not done; see
     [Not done and future work](#not-done-and-future-work).
   - The formal reports and raw runs are not in Git; their key tables are transcribed value for value in
     [`docs/results.md`](docs/results.md).
-- **Status (2026-11-30).** Core and Advanced C are complete, all 22 formal runs are clean, and Advanced is sealed.
+- **Status (2026-11-30).** Core and Advanced C are complete, all 22 formal runs completed without failures (re-run on 2026-11-29/30, decision 020), and Advanced is sealed.
 
 ## Glossary
 
@@ -134,7 +135,7 @@ The report tables are authoritative; the figures show the shape only.
 
 ### glove-100-angular (standard ANN dataset, d = 100)
 
-Conditions: Apple M4 Pro (8P + 4E), 48 GB, macOS 27.0.1; protocol 008-v5, high-power energy mode, Apple 140W
+Conditions: Apple M4 Pro (8P + 4E), 48 GB, macOS 27.2.1; protocol 008-v5, high-power energy mode, Apple 140W
 adapter, Mac heavy lock, commit `61ceae1`; all three implementations go through the same Python batch interface,
 single-threaded (decisions 002, 008). 8 formal configs (decision 013), 21 builds × 3 implementations, 0 excluded runs;
 the full report is produced by `benchmarks/report.py` (`results/` is not in Git). Every reading follows the
@@ -390,6 +391,8 @@ Source of the numbers: the local `results/reports/quant-glove/report.md` and `re
 | quantization frontier, S vs F (text 0.90 / 0.95) | `within_quantization` / `within_quantization` | |
 | quantization frontier, Q vs P (GloVe 0.90 / 0.95; text 0.90 / 0.95) | `fp32_faster` / `fp32_faster`; `within_quantization` / `within_quantization` | All 10 Advanced C runs carry 0 hygiene flags, so readings with and without flagged builds are identical |
 
+The table shows the re-run (decision 020). In the pre-registered October runs (019), H1b, H1c and H1d were undetermined, so H1 overall was undetermined; H2 held.
+
 The quantization frontier reading reuses 015's QPS-bracket and seed-range rules (019 §6). It is a pre-registered
 descriptive reading, not a hypothesis; `within_quantization` here also refers to the resolution of the ef ladder, not
 to SQ8.
@@ -559,7 +562,7 @@ Full description: [`docs/architecture.md`](docs/architecture.md) section 3.
   - rust-hnsw normalizes once more inside insert and query, which is slightly to its own disadvantage (002).
   - hnswlib raises for the whole batch when a result has fewer than k items, and the adapter does not switch to
     per-query search; FAISS has different semantics when `efSearch < k`, so the runner enforces `ef ≥ k` (007).
-- **Machine and conditions**: every formal measurement ran on the same Apple M4 Pro (8P + 4E), 48 GB, macOS 27.0.1,
+- **Machine and conditions**: every formal measurement ran on the same Apple M4 Pro (8P + 4E), 48 GB, macOS 27.2.1,
   under the Mac heavy lock, on AC power (Apple 140W adapter), in high-power mode (`powermode 2`), on commit `61ceae1`
   (decisions 014, 016–019).
 
@@ -641,8 +644,10 @@ The strongest part of this project is the process, not the speed:
     information for C, as 019 records. 019 also discloses that the M_relief proposal drew on a post-hoc observation
     from Core; keeping M_014 as the primary memory metric was decided before 019 was committed.
   - After all rules and code were frozen, the entire 22-config formal suite (12 Core + 10 Advanced C), Gate profiling
-    and Advanced C diagnostics/profiling were executed cleanly from scratch on one unified commit (`61ceae1`, protocol
+    and Advanced C diagnostics/profiling were re-run from scratch on one unified commit (`61ceae1`, protocol
     008-v5, Apple 140W adapter, high-power mode) without changing any registered threshold, grid point or verdict rule.
+    The owner approved this re-run after seeing the October results, so it is not pre-registered; the October verdicts
+    stand (019), and [decision 020](docs/decisions/020-full-formal-rerun.md) records why and how the conditions differ.
 - **Anti-cherry-picking checks in the report tools**:
   - `report.py` and `quant_report.py` refuse missing or duplicated formal configs, a config with another run that was
     not submitted, failed runs that are not listed with `--excluded`, and merges across protocol versions, adapters or
@@ -755,12 +760,12 @@ These are correctness checks and need no Mac heavy lock; only the formal benchma
 | Advanced C's untimed diagnostics and the smoke checks | `tests/test_quant_diag.py`, `test_quant_smoke.py` | Python 34 |
 | Data preparation (manifests, checksums, frozen ground truth, text-corpus splits, embeddings) | `tests/test_dataprep.py`, `test_prepare_text.py`, `test_text_corpus.py`, `test_embed_text.py` | Python 38 |
 | The demo must run | `tests/test_examples.py` | Python 2 |
-| `docs/results.md` agrees item by item with the local reports and contains no local paths | `tests/test_results_doc.py` | Python 35 |
-| Both READMEs agree with `docs/results.md` and with each other; in the public documents, relative links and anchors resolve and there are no local paths or e-mail addresses | `tests/test_readme_claims.py` | Python 29 |
-| **Total** | | **Rust 130, Python 711** |
+| `docs/results.md` agrees item by item with the local reports and contains no local paths | `tests/test_results_doc.py` | Python 38 |
+| Both READMEs agree with `docs/results.md` and with each other; in the public documents, relative links and anchors resolve and there are no local paths or e-mail addresses | `tests/test_readme_claims.py` | Python 31 |
+| **Total** | | **Rust 130, Python 716** |
 
-- pytest collects more items than there are definitions (`parametrize`). `./scripts/test.sh` runs 1188 passed and 3
-  skipped in the working tree (with local reports), 1131 passed and 60 skipped in a clean clone (where 57 of the skips
+- pytest collects more items than there are definitions (`parametrize`). `./scripts/test.sh` runs 1196 passed and 3
+  skipped in the working tree (with local reports), 1137 passed and 62 skipped in a clean clone (where 59 of the skips
   are checks against the local reports), and 16 passed in `.venv-embed`. For current clean-checkout counts (no local
   reports, no `.venv-embed`), see the latest run of the CI workflow on `main` (the badge at the top shows it).
 - **When tests skip**:
@@ -874,7 +879,7 @@ mkdir -p results/profiles
 
 ## Limitations
 
-- **One machine, single-threaded**: every formal measurement ran on one Apple M4 Pro (8P + 4E), 48 GB, macOS 27.0.1,
+- **One machine, single-threaded**: every formal measurement ran on one Apple M4 Pro (8P + 4E), 48 GB, macOS 27.2.1,
   and both build and search are single-threaded. The runner uses macOS-specific interfaces (phys_footprint, `sample`,
   `pmset`, `otool`, …) and has never run on another platform; formal mode accepts only an original Apple 70W or 140W
   adapter.
@@ -944,7 +949,7 @@ scripts/probe_reusable_memory.py  Reproduces the macOS measurement issue "large 
 scripts/probe_core_codegen.py     Compares the machine code of Core functions between two commits (019 addendum; descriptive only)
 tools/with-mac-lock        Mac heavy lock for formal benchmarks
 examples/                  API demo (synthetic data; the numbers are not research results)
-docs/decisions/            Decision logs 001–019 (Traditional Chinese)
+docs/decisions/            Decision logs 001–020 (Traditional Chinese)
 docs/figures/              Figures used by the READMEs (provenance in docs/figures/README.md)
 docs/results.md            Transcription of the key tables of the formal reports
 docs/architecture.md       Architecture and data flow
@@ -968,7 +973,7 @@ entry point.
 | Architecture: data flow, measurement isolation, hygiene and lock, module map, how the Advanced C arms share one graph | [`docs/architecture.md`](docs/architecture.md) |
 | Reproduction: layered steps, times, platform limits, environment versions | [`docs/reproduce.md`](docs/reproduce.md) |
 | Figure provenance: each figure's SHA-256, source report and commit | [`docs/figures/README.md`](docs/figures/README.md) |
-| Every design decision (001–019, with addenda) | [`docs/decisions/`](docs/decisions/) (index: [`docs/decisions/README.md`](docs/decisions/README.md)) |
+| Every design decision (001–020, with addenda) | [`docs/decisions/`](docs/decisions/) (index: [`docs/decisions/README.md`](docs/decisions/README.md)) |
 | Third-party content and licenses | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
 
 **Key decisions** (complete index, with the dates of every addendum: [`docs/decisions/README.md`](docs/decisions/README.md);
@@ -993,6 +998,7 @@ titles translated):
 - [017 Removing the battery-drop voiding rule (protocol 008-v3)](docs/decisions/017-remove-battery-drop-rule.md)
 - [018 Allowing the original Apple 140W adapter (protocol 008-v4)](docs/decisions/018-allow-140w-adapter.md)
 - [019 Advanced C: hypotheses, representation and evaluation protocol for vector quantization (pre-registered)](docs/decisions/019-advanced-c-vector-quantization.md)
+- [020 Full formal re-run (approved by the owner after seeing 019's results)](docs/decisions/020-full-formal-rerun.md)
 
 ## License
 

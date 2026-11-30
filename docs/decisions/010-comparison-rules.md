@@ -44,6 +44,7 @@ EXPERIMENT_RULES 要求 same recall region、多次重跑、報告 variance。
 - 有 hygiene 標記（008 §9：`load`、`thermal`、`swap`、`memory`、`power`、`multithread`、`nondeterministic`；子 process、build、點三層的標記都算）的點
   **不進入**主要比較，另外列表呈現；若排除它們會改變某個目標的讀值，同時報告排除前後的讀值。scaling 的 build 指標同樣處理。
 - 失敗或被中止的子 process（008 §5）照實列出；不得以重跑取代已完成的 formal run，除非該 run 為 `invalid`、`aborted` 或 `error`，且要記錄原因。
+- 補記（2026-11-30）：[020](020-full-formal-rerun.md) 是本條的一次性例外（專案作者批准）。
 
 ### 4. seed 與 insertion order variance
 

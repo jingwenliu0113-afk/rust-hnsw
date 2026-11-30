@@ -1365,6 +1365,10 @@
   - 之後若要再做實驗，必須另寫 decision，標明是在看到 C 的結果之後才提出，而且不得取代本文件的判定。
 - **EXPERIMENT_RULES**：C 的報告不含 insertion order 的 variance（Core 已報告 (16, 200) 的 shuffles 101–105），已在 README 的限制中寫明（§11）。
 
+## 補記（2026-11-30）：全套重跑
+
+專案作者批准全部重跑，見 [020](020-full-formal-rerun.md)；本文件的判定不變。
+
 ## 附錄：formal config（逐字登記）
 
 在實作 commit 中加入 `benchmarks/configs/` 的檔案，內容必須與下列範本代入後完全相同；唯一的例外是依 §5 上調的 `child_timeout_s`。`benchmarks/quant_report.py` 的 `QUANT_CONFIGS` 恰好登記這 10 份，每個資料集 5 份。

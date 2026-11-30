@@ -1,6 +1,9 @@
 # 正式結果（Formal results）
 
-> English: this page transcribes the key tables of the four formal benchmark reports, value for value, so that readers of the public repository can see every verdict. The reports themselves are generated locally and are not in Git; their SHA-256 digests are listed below. The page is in Traditional Chinese, like the decision logs.
+本頁是 2026-11-29/30 的全套重跑結果（decision 020）。事先登記的 10 月結果見 commit 61ceae1 的版本：
+https://github.com/jingwenliu0113-afk/rust-hnsw/blob/61ceae1/docs/results.md
+
+> English: this page shows the full re-run of 2026-11-29/30 (decision 020; the pre-registered October results are in the version at commit 61ceae1, linked above). It transcribes the key tables of the four formal benchmark reports, value for value, so that readers of the public repository can see every verdict. The reports themselves are generated locally and are not in Git; their SHA-256 digests are listed below. The page is in Traditional Chinese, like the decision logs.
 
 本文件把四份正式報告的關鍵內容照原值轉錄，讓沒有 `results/` 的讀者也看得到完整的判定。表中的數字逐字取自報告（含報告的有效位數與 `median [min, max]（builds）` 的寫法）；除了明確標為「換算」的單位換算，沒有重新計算或四捨五入。需要精簡時只省略列或欄，並在表前註明。每一節都標明數字的來源報告。
 
@@ -56,7 +59,7 @@ commit 與協定取自各 run 的 `run.json`（metadata 的 git commit；git 狀
 | quant-text | `20261130T065715Z-formal` | complete | `benchmarks/configs/quant-text-seed-5.toml` | 008-v5 | `61ceae1` |
 
 - Advanced C 的報告另外以 Core 的 4 個 run 作為 C6、C7 的對照：`20261129T164250Z-formal`、`20261129T174135Z-formal`（GloVe）、`20261129T222531Z-formal`、`20261129T235809Z-formal`（文字）。
-- 所有正式 run 都在同一台機器上（`run.json`：Apple M4 Pro、macOS 27.0.1、高效能電力模式 `powermode 2`、Apple 原廠 140W USB-C 變壓器，decision 018、019）。比較用的 baseline 版本 pin 為 hnswlib 0.8.0、faiss-cpu 1.15.1（decision [007](decisions/007-third-party-adapters.md) §9）。
+- 所有正式 run 都在同一台機器上（`run.json`：Apple M4 Pro、macOS 27.2.1、高效能電力模式 `powermode 2`、Apple 原廠 140W USB-C 變壓器，decision 018、019）。比較用的 baseline 版本 pin 為 hnswlib 0.8.0、faiss-cpu 1.15.1（decision [007](decisions/007-third-party-adapters.md) §9）。
 
 ## 2. 讀法（Glossary）
 
