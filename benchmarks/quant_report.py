@@ -73,8 +73,8 @@ PROTOCOL = "008-v5"
 POWERMODE = 2  # 016：所有 C 的 run 都用高效能電力模式（019 §5）
 # 019 §2：C7 對照的 Core 正式 run（依 seed）。
 CORE_RUNS = {
-    GLOVE: {1: "20261009T080239Z-formal", **{seed: "20261009T091611Z-formal" for seed in (2, 3, 4, 5)}},
-    TEXT: {1: "20261015T191333Z-formal", **{seed: "20261015T210125Z-formal" for seed in (2, 3, 4, 5)}},
+    GLOVE: {1: "20261129T164250Z-formal", **{seed: "20261129T174135Z-formal" for seed in (2, 3, 4, 5)}},
+    TEXT: {1: "20261129T222531Z-formal", **{seed: "20261129T235809Z-formal" for seed in (2, 3, 4, 5)}},
 }
 CORE_IMPL = {F: R, R: R, P: P}  # C 的臂 → Core 中被比對的實作
 # 019 §3：FAISS 的移植可不可行，只由 synthetic 測試在 smoke 之前定案；定案為可行，沒有採用原生 IndexHNSWSQ 的備案

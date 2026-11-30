@@ -39,11 +39,15 @@ def _cells(line: str) -> list[str]:
 
 
 def doc_table(name: str) -> list[list[str]]:
-    """`<!-- check:name -->` 之後的第一張表（不含表頭與分隔列）。"""
+    """`<!-- check:name -->` 之後的第一張表（不含表頭與分隔列）；若標記後明確寫 `（無` 則回傳 `[]`。"""
     lines = doc_text().splitlines()
     tag = f"<!-- check:{name} -->"
     assert lines.count(tag) == 1, f"docs/results.md 應該剛好有一個 {tag}"
     i = lines.index(tag) + 1
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i < len(lines) and lines[i].strip().startswith("（無"):
+        return []
     rows = []
     while i < len(lines) and not lines[i].startswith("|"):
         i += 1
@@ -105,6 +109,14 @@ def md_table(name: str, prefix: str, index: int = 0) -> list[list[str]]:
     return sections[hits[0]][index][1:]
 
 
+def md_table_opt(name: str, prefix: str, index: int = 0) -> list[list[str]]:
+    _, sections = report_md(name)
+    hits = [k for k in sections if k.startswith(prefix)]
+    if not hits or index >= len(sections[hits[0]]):
+        return []
+    return sections[hits[0]][index][1:]
+
+
 def run_json(run: str) -> dict:
     return json.loads(need(RUNS / run / "run.json").read_text())
 
@@ -133,7 +145,7 @@ def test_doc_marks_post_hoc_descriptions_and_owner_decision():
     assert "這**不代表 Gate 通過**" in text
     assert "進入 Advanced C 是專案作者的決定" in text
     assert "紀錄只證明它們不屬於本次 run" in text
-    assert "只剩 seeds 2、3 兩個乾淨配對" in text
+    assert "兩個資料集各有 5 個乾淨配對" in text
     assert "與 Advanced C 的 vector quantization（SQ8）無關" in text
 
 
@@ -192,7 +204,8 @@ def test_core_frontier_is_verbatim(name):
     expected = [[r[0], r[2], r[3], r[4], r[5], r[6], r[8]] for r in report if r[1] == "100000"]
     assert doc_table(f"core-frontier:{name}") == expected
     assert len(expected) == 9
-    flagged = [[r[0], r[2], r[3], r[4], r[5], r[6]] for r in md_table(name, "包含被標記點的讀值") if r[1] == "100000"]
+    flagged = [[r[0], r[2], r[3], r[4], r[5], r[6]] for r in md_table_opt(name, "包含被標記點的讀值") if r[1] == "100000"]
+    assert (not flagged) == all(r[6] == "否" for r in expected)
     assert doc_table(f"core-frontier-flagged:{name}") == flagged
 
 
@@ -260,7 +273,7 @@ def test_core_gate_readings(name):
 @pytest.mark.parametrize("name", CORE)
 def test_core_seed_ranges_are_verbatim(name):
     assert doc_table(f"core-seed-ranges:{name}") == md_table(name, "主要結論附上的 seed 範圍")
-    assert doc_table(f"core-seed-ranges-flagged:{name}") == md_table(name, "包含被標記 build 的 seed 範圍")
+    assert doc_table(f"core-seed-ranges-flagged:{name}") == md_table_opt(name, "包含被標記 build 的 seed 範圍")
 
 
 @pytest.mark.parametrize("name", CORE)
@@ -295,7 +308,7 @@ OTHER_N = {"glove-100-angular": {"300000", "1183514"}, "simplewiki-embeddinggemm
 
 @pytest.mark.parametrize("name", CORE)
 def test_core_other_n_and_flagged_readings(name):
-    flagged = {(r[0], r[1], r[2]): r[3] for r in md_table(name, "包含被標記點的讀值")}
+    flagged = {(r[0], r[1], r[2]): r[3] for r in md_table_opt(name, "包含被標記點的讀值")}
     expected = [[r[0], r[1], r[2], r[3], r[8], flagged.get((r[0], r[1], r[2]), "（與主要讀值相同）")]
                 for r in md_table(name, "Frontier（主要讀值）") if r[1] in OTHER_N[name]]
     assert doc_table(f"core-other-n:{name}") == expected
@@ -325,13 +338,6 @@ def test_core_excluded_runs(name):
     excluded = report_json(name)["excluded_runs"]
     rows = doc_table(f"core-excluded:{name}")
     assert [(r[0].strip("`"), r[1]) for r in rows] == [(Path(e["run"]).name, e["status"]) for e in excluded]
-    if name == "glove-100-angular":
-        assert [r[2] for r in rows] == ["；".join(e["status_reasons"]) for e in excluded]
-    else:
-        assert [r[2] for r in rows] == ["作廢（voided）" if e.get("voided") else "排除" for e in excluded]
-        for r, e in zip(rows, excluded):
-            if e.get("voided"):
-                assert e["voided"].split(":")[0] in r[3]
 
 
 def test_gate_summary_matches_reports():
@@ -370,12 +376,12 @@ def test_quant_judgement_rows_and_statuses():
 
 def test_quant_headline_verdicts():
     status = {r["row"]: r["status"] for r in judgement()["rows"]}
-    assert status["H1 整體"] == "無法判定" and status["H1a 文字"] == "成立"
-    assert status["H1b GloVe"] == status["H1c 維度對比"] == status["H1d profiler（seed 1）"] == "無法判定"
+    assert status["H1 前提（反組譯）"] == status["H1a 文字"] == status["H1b GloVe"] == status["H1c 維度對比"] == status["H1 整體"] == "成立"
+    assert status["H1d profiler（seed 1）"] == "一致"
     assert status["H2 GloVe"] == status["H2 文字"] == status["H2 整體"] == "成立"
     text = doc_text()
-    assert "**H1 整體：無法判定**。H1a（文字）**成立**；H1b（GloVe）**無法判定**" in text
-    assert "H1d **無法判定**：GloVe seed 1 的 S 在 e\\* 有 `background` 標記" in text
+    assert "**H1 整體：成立**。前提（反組譯）**成立**；H1a（文字）**成立**" in text
+    assert "H1b（GloVe）**成立**" in text and "H1c（維度對比）**成立**" in text and "H1d（profiler，seed 1）**一致**" in text
     assert "**H2 整體：成立**（GloVe 成立、文字成立）" in text
 
 
@@ -385,8 +391,9 @@ def test_quant_judgement_numbers():
     for row in ("H1a 文字", "H1b GloVe"):
         for v in nums[row]["rho_eval"]["values"]:
             assert f"{v:.4f}" in doc[row], (row, v)
-        assert f"乾淨配對{'只有 ' if row == 'H1b GloVe' else ' '}{nums[row]['clean_pairs']} 個" in doc[row]
-    assert f"κ = {nums['H1d profiler（seed 1）']['glove']['kappa']:.4f}" in doc["H1d profiler（seed 1）"]
+        assert f"乾淨配對 {nums[row]['clean_pairs']} 個" in doc[row]
+    assert f"GloVe κ = {nums['H1d profiler（seed 1）']['glove']['kappa']:.4f}" in doc["H1d profiler（seed 1）"]
+    assert f"文字 κ = {nums['H1d profiler（seed 1）']['text']['kappa']:.4f}" in doc["H1d profiler（seed 1）"]
     for row in ("H2 GloVe", "H2 文字"):
         assert f"median L_total {nums[row]['median_L_total']}" in doc[row]
     for row, n in nums.items():
@@ -421,10 +428,12 @@ def test_quant_h1_pairs(name):
 
 
 def test_quant_glove_clean_pairs_and_flagged_rho():
-    pairs = report_json("quant-glove")["datasets"]["glove-100-angular"]["h1"]["pairs"]
-    assert [p["seed"] for p in pairs if p["clean"]] == [2, 3]
-    flagged = "、".join(f"{p['rho_eval']:.4f}" for p in pairs if not p["clean"])
-    assert f"seeds 1、4、5）的 ρ_eval 為 {flagged}" in doc_text()
+    glove_pairs = report_json("quant-glove")["datasets"]["glove-100-angular"]["h1"]["pairs"]
+    text_pairs = report_json("quant-text")["datasets"]["simplewiki-embeddinggemma2-100k"]["h1"]["pairs"]
+    assert [p["seed"] for p in glove_pairs if p["clean"]] == [1, 2, 3, 4, 5]
+    assert [p["seed"] for p in text_pairs if p["clean"]] == [1, 2, 3, 4, 5]
+    assert all(p["rho_eval"] >= 1.05 for p in glove_pairs)
+    assert all(0.90 <= p["rho_eval"] <= 1.10 for p in text_pairs)
 
 
 @pytest.mark.parametrize("name", QUANT)
@@ -450,8 +459,8 @@ def test_quant_c1_per_seed_deviations():
     rows = doc_table("quant-c1")
     assert rows == expected
     outside = [(r[0], r[1], r[3]) for r in rows if r[5] != "是"]
-    assert outside == [("glove F − S", "5", "4030488")]
-    assert "只有 seed 5 偏離 4030488 B（換算約 3.84 MiB），超過 max(5% × Δ_theory, 2 MiB) = 2097152 B" in doc_text()
+    assert outside == []
+    assert "四組配對、全部 16 個 seed 觀測值都在容許範圍內，全部判為一致" in doc_text()
 
 
 @pytest.mark.parametrize("name", QUANT)
@@ -470,13 +479,14 @@ def test_quant_frontier_is_verbatim(name):
 
 
 def test_quant_frontier_flagged_and_tables_are_verbatim():
-    assert doc_table("quant-frontier-flagged:quant-glove") == md_table("quant-glove", "讀值 1", 1)
-    for name, ratios, recall, qf in (("quant-glove", 3, 2, 4), ("quant-text", 2, 1, 3)):
+    assert doc_table("quant-frontier-flagged:quant-glove") == []
+    for name in QUANT:
+        assert all(r[6] == "否" for r in md_table(name, "讀值 1", 0))
         label = QUANT_LABEL[name]
-        assert doc_table(f"quant-ratios:{name}") == [[label] + r for r in md_table(name, "讀值 1", ratios)]
+        assert doc_table(f"quant-ratios:{name}") == [[label] + r for r in md_table(name, "讀值 1", 2)]
         e_star = str(report_json(name)["datasets"][QUANT_DATASET[name]]["e_star"])
-        assert doc_table(f"quant-recall:{name}") == [[label] + r for r in md_table(name, "讀值 1", recall) if r[1] == e_star]
-        assert doc_table(f"quant-qf:{name}") == md_table(name, "讀值 1", qf)
+        assert doc_table(f"quant-recall:{name}") == [[label] + r for r in md_table(name, "讀值 1", 1) if r[1] == e_star]
+        assert doc_table(f"quant-qf:{name}") == md_table(name, "讀值 1", 3)
 
 
 def test_quant_frontier_verdicts_match_judgement():
@@ -491,7 +501,7 @@ def test_quant_tradeoff_numbers_come_from_the_frontier():
     for row in doc_table("quant-tradeoff"):
         name = "quant-text" if row[0] == "文字" else "quant-glove"
         cells = {(r[0], r[1]): r for r in md_table(name, "讀值 1", 0)}
-        ratios = {(r[0], r[1]): r for r in md_table(name, "讀值 1", 3 if name == "quant-glove" else 2)}
+        ratios = {(r[0], r[1]): r for r in md_table(name, "讀值 1", 2)}
         f, s = cells[("rust-hnsw-fp32g", row[1])], cells[("rust-hnsw-sq8", row[1])]
         assert row[2] == f"{qps0(f[2])}（ef {PARAM.search(f[2]).group(3)}）"
         assert row[3] == f"{qps0(s[2])}（ef {PARAM.search(s[2]).group(3)}）"
@@ -500,9 +510,6 @@ def test_quant_tradeoff_numbers_come_from_the_frontier():
         assert row[6] == f"{r[2]} / {r[5]}"
         key = "text" if name == "quant-text" else "glove"
         assert row[7] == f"`{status[f'quantization frontier {key} S 對 F {row[1]}']}`"
-    text = doc_text()
-    assert "S 1769 對 F 2277 QPS，M_014 從 318.8 降到 99.0 MiB" in text
-    assert "S 2299 對 F 1877 QPS，M_014 從 105.4 降到 76.1 MiB" in text
 
 
 @pytest.mark.parametrize("name", QUANT)
@@ -546,7 +553,6 @@ def test_quant_hygiene_matches_run_records():
                 points = [(p["ef_search"], p["flags"]) for p in c["points"] if p["flags"]]
                 if not (c["flags"] or c["build"]["flags"] or points):
                     continue
-                assert name == "quant-glove", "文字的 C run 應該沒有任何標記"
                 expected.append([str(c["build"]["seed"]), f"{code[c['implementation']]}（`{c['implementation']}`）",
                                  "、".join(f"`{f}`" for f in c["flags"]) or "—",
                                  "、".join(f"`{f}`" for f in c["build"]["flags"]) or "—",
@@ -557,14 +563,10 @@ def test_quant_hygiene_matches_run_records():
 
 def test_quant_hygiene_matches_report_flags():
     rows = doc_table("quant-hygiene")
-    builds = report_json("quant-glove")["datasets"]["glove-100-angular"]["builds"]
-    flagged_builds = {(b["implementation"], b["seed"]) for b in builds if b["flags"]}
-    doc_builds = {(re.search(r"`(.+)`", r[1]).group(1), int(r[0])) for r in rows if r[2] != "—" or r[3] != "—"}
-    assert doc_builds == flagged_builds
-    sq8_seed5 = [r for r in rows if r[0] == "5" and "rust-hnsw-sq8" in r[1]]
-    assert len(sq8_seed5) == 1 and "ef 96" not in sq8_seed5[0][4]
-    assert [int(e) for e in re.findall(r"ef (\d+)", sq8_seed5[0][4])] == [64, 128, 152, 192, 256, 304]
-    assert all(not b["flags"] for b in report_json("quant-text")["datasets"][QUANT_DATASET["quant-text"]]["builds"])
+    assert rows == []
+    for name in QUANT:
+        builds = report_json(name)["datasets"][QUANT_DATASET[name]]["builds"]
+        assert all(not b["flags"] for b in builds)
 
 
 def test_quant_expectations_are_verbatim():

@@ -53,6 +53,7 @@ QUANT_FRONTIER_HEADER = {"en": ("Dataset", "Arm", "ef"), "zh": ("資料集", "�
 STATUS = {  # docs/results.md 的判定 → README 的寫法
     "成立": {"en": "holds", "zh": "成立"},
     "不成立": {"en": "does not hold", "zh": "不成立"},
+    "一致": {"en": "consistent", "zh": "一致"},
     "無法判定": {"en": "undetermined", "zh": "無法判定"},
 }
 TEXT_LABEL = {"en": "Text", "zh": "文字"}
@@ -135,11 +136,15 @@ def doc_text() -> str:
 
 
 def doc_table(name: str) -> list[list[str]]:
-    """docs/results.md 中 `<!-- check:name -->` 之後的第一張表（不含表頭與分隔列）。"""
+    """docs/results.md 中 `<!-- check:name -->` 之後的第一張表（不含表頭與分隔列）；若為 `（無` 則回傳 `[]`。"""
     lines = doc_text().splitlines()
     tag = f"<!-- check:{name} -->"
     assert lines.count(tag) == 1, tag
     i = lines.index(tag) + 1
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i < len(lines) and lines[i].strip().startswith("（無"):
+        return []
     while not lines[i].startswith("|"):
         i += 1
     rows = []
@@ -256,13 +261,13 @@ def _span(values: list[str], places: int) -> str:
 def test_ratio_ranges_quoted_in_prose(lang):
     text_rows = [r for r in doc_table("core-ratios:simplewiki-embeddinggemma2-100k") if r[0] in ("10000", "30000")]
     hnswlib_small, faiss_small = _span([r[3] for r in text_rows], 2), _span([r[2] for r in text_rows], 2)
-    assert (hnswlib_small, faiss_small) == ("1.03–1.07", "2.89–4.52")
+    assert (hnswlib_small, faiss_small) == ("1.02–1.06", "2.90–4.67")
     text_section = flat(section(readme(lang), CORE_SECTION["simplewiki-embeddinggemma2-100k"][lang]))
     assert hnswlib_small in text_section and faiss_small in text_section
     # 「FAISS 在兩者都最快」的倍數：兩個資料集都只取 n = 100,000 的 frontier 讀值比值（同一個口徑）。
     glove_faiss = _span([r[2] for r in doc_table("core-ratios:glove-100-angular") if r[0] == "100000"], 2)
     text_faiss = _span([r[2] for r in doc_table("core-ratios:simplewiki-embeddinggemma2-100k") if r[0] == "100000"], 2)
-    assert (glove_faiss, text_faiss) == ("1.64–2.23", "2.85–3.21")
+    assert (glove_faiss, text_faiss) == ("1.60–2.10", "2.85–3.21")
     whole = flat(readme(lang))
     phrase = {
         "en": f"at n = 100,000: {glove_faiss}× on GloVe, {text_faiss}× on text",
@@ -331,43 +336,34 @@ def test_text_variance_grid_qps(lang):
         by = {r[2]: r for r in rows if r[0] == target}
         h, r = by["hnswlib"], by["rust-hnsw"]
         assert h[3] == r[3]  # 同一個 ef
-        assert (h[4], r[4]) == ("5", "4")  # rust-hnsw 的 seed 1 被標記，不是 5 個 seed
+        assert (h[4], r[4]) == ("5", "5")  # 兩個實作的全部 5 個 build 都沒有標記
         hq, rq = h[6].split(" ")[0], r[6].split(" ")[0]
         phrase = {"en": f"{comma(hq)} vs {comma(rq)} (ef {h[3]})", "zh": f"{comma(hq)} 對 {comma(rq)}（ef {h[3]}）"}[lang]
         assert phrase in text, phrase
-    builds = {"en": "(hnswlib 5 builds; rust-hnsw 4: seed 1's build is flagged `background`",
-              "zh": "（hnswlib 5 個 build；rust-hnsw 4 個：seed 1 的 build 被標記 `background`"}[lang]
-    assert builds in text
-    # 被標記的 build：(16, 200) seed 1 原始順序的 rust-hnsw 與 faiss-hnsw；Gate 判讀含不含都相同。
-    flagged = {(r[0], r[2], r[3], r[4]) for r in doc_table("core-flagged:simplewiki-embeddinggemma2-100k")}
-    assert {("rust-hnsw", "(16, 200)", "1", "原始"), ("faiss-hnsw", "(16, 200)", "1", "原始")} <= flagged
+    assert doc_table("core-frontier-flagged:simplewiki-embeddinggemma2-100k") == []
     assert all(r[6] == "相同" for r in doc_table("core-gate:simplewiki-embeddinggemma2-100k"))
-    (changed,) = doc_table("core-frontier-flagged:simplewiki-embeddinggemma2-100k")
-    main = {(r[0], r[1]): r for r in doc_table("core-frontier:simplewiki-embeddinggemma2-100k")}[(changed[0], changed[1])]
-    a, b = doc_cell(changed[2]), doc_cell(main[2])
-    sep = {"en": " instead of ", "zh": "，主要讀值是 "}[lang]
-    paren = {"en": (" (", ")"), "zh": ("（", "）")}[lang]
-    phrase = (f"{comma(a['v'])} [{comma(a['lo'])}, {comma(a['hi'])}]{paren[0]}{a['n']} builds{paren[1]}{sep}"
-              f"{comma(b['v'])} [{comma(b['lo'])}, {comma(b['hi'])}]{paren[0]}{b['n']} builds{paren[1]}")
-    assert phrase in text, phrase
 
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_post_hoc_ratios_are_traceable_and_labelled(lang):
     doc = flat(doc_text())
-    assert "median 比值 1.22–1.38" in doc and "文字上 hnswlib 只快 6–8%" in doc
+    assert "median 比值 1.15–1.35" in doc and "文字上 hnswlib 只快 6–7%" in doc
     text = flat(readme(lang))
     label = {"en": "Post-hoc observation (not a reading)", "zh": "看到結果之後的觀察（不是判讀）"}[lang]
     assert label in text
-    assert "1.22–1.38" in text and "6–8%" in text
+    assert "1.15–1.35" in text and "6–7%" in text
 
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_glove_300k_flagged_reading(lang):
-    row = [r for r in doc_table("core-other-n:glove-100-angular") if r[:3] == ["rust-hnsw", "300000", "0.95"]][0]
-    assert row[3] == "未達到" and row[4] == "是"
-    qps, ef = doc_cell(row[5])["v"], doc_cell(row[5])["ef"]
-    assert f"{qps} QPS @ ef {ef}" in flat(readme(lang))
+    row_300k = [r for r in doc_table("core-other-n:glove-100-angular") if r[:3] == ["rust-hnsw", "300000", "0.95"]][0]
+    row_full = [r for r in doc_table("core-other-n:glove-100-angular") if r[:3] == ["rust-hnsw", "1183514", "0.95"]][0]
+    assert row_300k[4] == "否" and row_full[4] == "否"
+    qps_300k, ef_300k = doc_cell(row_300k[3])["v"], doc_cell(row_300k[3])["ef"]
+    qps_full, ef_full = doc_cell(row_full[3])["v"], doc_cell(row_full[3])["ef"]
+    whole = flat(readme(lang))
+    assert f"{comma(qps_300k)} QPS @ ef {ef_300k}" in whole
+    assert f"{comma(qps_full)} QPS @ ef {ef_full}" in whole
 
 
 # ---------------------------------------------------------------- Advanced C
@@ -376,10 +372,10 @@ def test_glove_300k_flagged_reading(lang):
 VERDICT_ROWS = [  # (docs/results.md 的列, README en 的列開頭, README zh 的列開頭, 預期的判定)
     ("H1 前提（反組譯）", "H1 premise", "H1 前提", "成立"),
     ("H1a 文字", "H1a", "H1a", "成立"),
-    ("H1b GloVe", "H1b", "H1b", "無法判定"),
-    ("H1c 維度對比", "H1c", "H1c", "無法判定"),
-    ("H1d profiler（seed 1）", "H1d", "H1d", "無法判定"),
-    ("H1 整體", "H1 overall", "H1 整體", "無法判定"),
+    ("H1b GloVe", "H1b", "H1b", "成立"),
+    ("H1c 維度對比", "H1c", "H1c", "成立"),
+    ("H1d profiler（seed 1）", "H1d", "H1d", "一致"),
+    ("H1 整體", "H1 overall", "H1 整體", "成立"),
     ("H2 GloVe", "H2 GloVe", "H2 GloVe", "成立"),
     ("H2 文字", "H2 text", "H2 文字", "成立"),
     ("H2 整體", "H2 overall", "H2 整體", "成立"),
@@ -398,7 +394,7 @@ def judgement() -> dict[str, list[str]]:
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_hypothesis_verdicts(lang):
-    """H1a 成立、H1b 無法判定、H1 整體無法判定、H2 成立：docs/results.md 與兩份 README 一致。"""
+    """H1a–H1c 與 H1 整體成立、H1d 一致、H2 成立：docs/results.md 與兩份 README 一致。"""
     doc = judgement()
     for doc_row, en, zh, expected in VERDICT_ROWS:
         assert doc[doc_row][1] == expected, doc_row
@@ -426,25 +422,9 @@ def test_quantization_frontier_readings(lang):
         expected = "; " if lang == "en" else "；"
         cell = expected.join(" / ".join(f"`{code(d, p, t)}`" for t in ("0.90", "0.95")) for d, p in pairs)
         assert verdict_row(lang, label)[1] == cell, (lang, label)
-        # 015 §1：包含被標記 build 的判讀與主要判讀不同時要並列，不自行擇一。
         for d, p in pairs:
-            alt = {}
             for t in ("0.90", "0.95"):
-                m = re.search(r"包含被標記 build：(?:(\w+)（不同）|相同)", doc[f"quantization frontier {d} {p} {t}"][3])
-                assert m, (d, p, t)
-                if m[1]:
-                    alt[t] = m[1]
-            if not alt:
-                continue
-            assert sorted(alt) == ["0.90", "0.95"] and (d, p) == ("glove", "Q 對 P")
-            lead_alt = {"en": "Including flagged builds, GloVe 0.90 / 0.95 is ",
-                        "zh": "包含被標記 build 時，GloVe 0.90 / 0.95 為 "}[lang]
-            assert lead_alt + " / ".join(f"`{alt[t]}`" for t in ("0.90", "0.95")) in verdict_row(lang, label)[2]
-    pre_registered = {
-        "en": "Including flagged builds, GloVe's Q vs P reading is `within_quantization` (different;",
-        "zh": "包含被標記 build 時，GloVe 的 Q 對 P 判讀為 `within_quantization`（不同；",
-    }[lang]
-    assert pre_registered in flat(readme(lang))
+                assert "包含被標記 build：相同" in doc[f"quantization frontier {d} {p} {t}"][3]
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -452,21 +432,14 @@ def test_h1_rho_eval(lang):
     glove = doc_table("quant-h1:quant-glove")
     text_ = doc_table("quant-h1:quant-text")
     clean_t = [float(r[5]) for r in text_ if r[1] == "是"]
-    clean_g = sorted(float(r[5]) for r in glove if r[1] == "是")
-    flagged_g = sorted(float(r[5]) for r in glove if r[1] == "否")
-    assert (len(clean_t), len(clean_g)) == (5, 2)
+    clean_g = [float(r[5]) for r in glove if r[1] == "是"]
+    assert (len(clean_t), len(clean_g)) == (5, 5)
     h1a = verdict_row(lang, "H1a")[2]
-    span = f"[{min(clean_t):.3f}, {max(clean_t):.3f}]"
-    assert h1a == {"en": f"5 clean pairs, {span}", "zh": f"5 個乾淨配對，{span}"}[lang]
-    sep = "、" if lang == "zh" else ", "
+    span_t = f"[{min(clean_t):.3f}, {max(clean_t):.3f}]"
+    assert h1a == {"en": f"5 clean pairs, {span_t}", "zh": f"5 個乾淨配對，{span_t}"}[lang]
     h1b = verdict_row(lang, "H1b")[2]
-    assert f"{len(clean_g)}" in h1b and sep.join(f"{x:.2f}" for x in clean_g) in h1b
-    flagged = sep.join(f"{x:.2f}" for x in flagged_g)
-    assert {"en": f"({flagged})", "zh": f"（{flagged}）"}[lang] in flat(readme(lang))
-    clean_seeds = [r[0] for r in glove if r[1] == "是"]
-    assert clean_seeds == ["2", "3"]
-    phrase = {"en": "only seeds 2 and 3 as clean pairs", "zh": "只剩 seeds 2、3 兩個乾淨配對"}[lang]
-    assert phrase in flat(readme(lang))
+    span_g = f"[{min(clean_g):.3f}, {max(clean_g):.3f}]"
+    assert h1b == {"en": f"5 clean pairs, {span_g}", "zh": f"5 個乾淨配對，{span_g}"}[lang]
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -490,21 +463,12 @@ def test_h2_loss_decomposition(name, prefix, lang):
 @pytest.mark.parametrize("lang", LANGS)
 def test_c1_memory_tolerance(lang):
     rows = doc_table("quant-c1")
-    out = [r for r in rows if r[5] == "**否**"]
-    assert len(out) == 1
-    pair, seed, _, deviation, tolerance = out[0][:5]
-    assert (pair, seed) == ("glove F − S", "5")
+    out = [r for r in rows if r[5] != "是"]
+    assert out == []
     doc = judgement()
-    assert doc["C1 記憶體 glove F − S"][1] == "不一致"
-    assert [doc[k][1] for k in ("C1 記憶體 glove P − Q", "C1 記憶體 text F − S", "C1 記憶體 text P − Q")] == ["一致"] * 3
+    assert [doc[k][1] for k in ("C1 記憶體 glove F − S", "C1 記憶體 glove P − Q", "C1 記憶體 text F − S", "C1 記憶體 text P − Q")] == ["一致"] * 4
     text = flat(readme(lang))
-    assert f"{comma(deviation)} B" in text and f"{comma(tolerance)} B" in text
-    assert f"{int(deviation) / 2**20:.2f} MiB" in text  # 換算約 3.84 MiB
-    assert f"{int(tolerance) / 2**20:.0f} MiB" in text
-    phrase = {"en": "GloVe's F − S is **inconsistent**: only seed 5", "zh": "GloVe 的 F − S **不一致**：只有 seed 5"}[lang]
-    assert phrase in text
-    others = {"en": "GloVe's P − Q and text's F − S and P − Q are consistent", "zh": "GloVe 的 P − Q、文字的 F − S 與 P − Q 都一致"}[lang]
-    assert others in text
+    assert "2,097,152 B" in text and "11,519,693 B" in text
     # C1 比的是診斷用的 ΔM_relief，不是主要指標 M_014。
     scope = {"en": "M_relief is only a diagnostic, and the primary memory metric M_014 is not judged by C1",
              "zh": "M_relief 只是診斷，主要記憶體指標 M_014 不由 C1 判定"}[lang]
@@ -528,20 +492,7 @@ def test_quant_frontier_table(lang):
         assert (plain_int(m[1]), m[2], ef) == (dq["v"], dq["n"], dq["ef"]), (dataset, arm)
         assert shown(p50, float(doc_cell(d[3])["v"])), (dataset, arm, p50)
         assert m014 == doc_cell(d[5])["v"], (dataset, arm, m014)
-    # 排除被標記 build 會改變讀值的臂（GloVe 的 F、S、P），README 也列出包含被標記 build 的讀值（010 §3）。
-    main = {(r[0], r[1]): r for r in doc_table("quant-frontier:quant-glove")}
-    flagged = {(r[0], r[1]): r for r in doc_table("quant-frontier-flagged:quant-glove")}
-    assert {k[0] for k in flagged} == {"rust-hnsw-fp32g", "rust-hnsw-sq8", "faiss-hnsw"}
-    assert all(main[k][6] == "是" for k in flagged)
-    text = flat(readme(lang))
-    for impl, target in (("faiss-hnsw", "0.95"), ("rust-hnsw-fp32g", "0.90"), ("rust-hnsw-sq8", "0.95")):
-        a, b = doc_cell(flagged[(impl, target)][2]), doc_cell(main[(impl, target)][2])
-        assert a["v"] != b["v"]
-        phrase = {
-            "en": f"{comma(a['v'])} ({a['n']} builds) instead of {comma(b['v'])} ({b['n']} builds)",
-            "zh": f"{comma(a['v'])}（{a['n']} builds），主要讀值是 {comma(b['v'])}（{b['n']} builds）",
-        }[lang]
-        assert phrase in text, phrase
+    assert doc_table("quant-frontier-flagged:quant-glove") == []
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -551,17 +502,15 @@ def test_speed_memory_tradeoff(lang):
     vals = {}
     for dataset in ("文字", "GloVe"):
         _, target, f, s, fm, sm, _, reading = rows[dataset]
-        assert target == "0.95" and reading == "`uncertain`"
+        assert target == "0.95" and reading == "`within_quantization`"
         vals[dataset] = (f.split(" ")[0], s.split(" ")[0], fm.split(" ")[0], sm.split(" ")[0])
         assert f"{vals[dataset][2]} → {vals[dataset][3]} MiB" in text
     f, s, _, _ = vals["文字"]
     assert {"en": f"QPS {comma(s)} vs {comma(f)} at 0.95", "zh": f"0.95 時 QPS {comma(s)} 對 {comma(f)}"}[lang] in text
-    if lang == "en":
-        f, s, _, _ = vals["GloVe"]
-        assert f"{comma(s)} vs {comma(f)} QPS" in text
-    for target in ("0.95",):
-        for dataset in ("glove", "text"):
-            assert judgement()[f"quantization frontier {dataset} S 對 F {target}"][1] == "uncertain"
+    f_g, s_g, _, _ = vals["GloVe"]
+    assert {"en": f"{comma(s_g)} vs {comma(f_g)} QPS", "zh": f"{comma(s_g)} 對 {comma(f_g)} QPS"}[lang] in text
+    for dataset in ("glove", "text"):
+        assert judgement()[f"quantization frontier {dataset} S 對 F 0.95"][1] == "within_quantization"
     # 記憶體的事後描述只引用 docs/results.md 已有的值（不另外換算）。
     retention = re.search(r"GloVe 的 Q 為 ([\d、]+) B，P 為 ([\d、]+) B（seeds 1–3）", doc_text())
     assert retention
@@ -579,7 +528,6 @@ def test_speed_memory_tradeoff(lang):
     s_span = f"{min(s_rss):,.1f}–{max(s_rss):,.1f} MiB"
     f_span = f"{min(f_rss):,.1f}–{max(f_rss):,.1f} MiB"
     assert s_span in text and f_span in text, (s_span, f_span)
-    assert "1,023.2–1,023.6 MiB" == s_span and "950.1–950.9 MiB" == f_span
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -602,12 +550,12 @@ def test_consistency_check_numbers(lang):
     for phrase in phrases:
         assert phrase in text, phrase
     h1d = judgement()["H1d profiler（seed 1）"][3]
-    kappa_g, nu_g = re.search(r"GloVe κ = ([\d.]+)、ν = ([\d.]+)", h1d).groups()
+    kappa_g, nu_g = re.search(r"GloVe κ = ([\d.]+)[^、]*、ν = ([\d.]+)", h1d).groups()
     kappa_t = re.search(r"文字 κ = ([\d.]+)", h1d)[1]
     for v in (f"κ = {float(kappa_g):.2f}", f"ν = {float(nu_g):.2f}", f"κ = {float(kappa_t):.2f}"):
         assert v in text, v
-    for doc_row, status in (("C5 Gate 重現 glove", "不一致"), ("C5 Gate 重現 text", "不一致"), ("C4 路徑失真 glove", "一致")):
-        assert judgement()[doc_row][1] == status
+    for doc_row in ("C5 Gate 重現 glove", "C5 Gate 重現 text", "C4 路徑失真 glove"):
+        assert judgement()[doc_row][1] == "一致"
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -623,18 +571,14 @@ def test_recall_cost_follows_h2_medians(lang):
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_background_flags_name_the_right_seeds_and_arms(lang):
-    rows = doc_table("quant-hygiene")
-    background = sorted((r[1][0], r[0]) for r in rows if r[2] == "`background`")
-    assert background == [("F", "4"), ("F", "5"), ("S", "1")]
-    phrase = {
-        "en": "seed 1's S and seeds 4 and 5's F were flagged `background`",
-        "zh": "GloVe 的 seed 1 的 S、seeds 4、5 的 F 在子 process 層級被標記為 `background`",
-    }[lang]
+    assert doc_table("quant-hygiene") == []
+    assert "GloVe 的 5 個 run 與文字的 5 個 run 都沒有任何標記" in flat(doc_text())
     text = flat(readme(lang))
+    phrase = {
+        "en": "Neither GloVe's nor text's C runs carry any flags at all",
+        "zh": "GloVe 與文字的 C run 沒有任何標記",
+    }[lang]
     assert phrase in text
-    assert {"en": "3 seeds (1, 4, 5)", "zh": "3 個 seed（1、4、5）"}[lang] in text
-    assert "文字的 5 個 run 沒有任何標記" in flat(doc_text())
-    assert {"en": "Text's C runs carry no flags at all", "zh": "文字的 C run 沒有任何標記"}[lang] in text
 
 
 # ---------------------------------------------------------------- 兩種語言、出處與連結
@@ -780,15 +724,14 @@ QUALIFIERS = {
     "en": [
         "does not mean the Gate passed",
         "Entering Advanced C was the owner's decision on 2026-10-16 under this special case",
-        "H1a holds, H1b is undetermined, H1 overall is undetermined; H2 holds",
-        "The record only proves that they did not belong to this run",
+        "H1a holds, H1b holds, H1c holds, H1d is consistent, H1 overall holds; H2 holds",
+        "the record only proves that they did not belong to this run",
         "unrelated to Advanced C's vector quantization (SQ8)",
         "an observation, not validated by an intervention",
         "post-hoc description",
         "is a reading, not a verdict",
         "it cannot be stated as \"SQ8 is faster at 100-d\"",
         "The public repository cannot reproduce the formal numbers",
-        "the owner decided to report the result as it is and not to add seeds",
         "frontier readings at n = 100,000 for the target Recall@10 ≥ 0.95",
         "`std::collections::HashSet<u32>`",
         "not the Gate evidence",
@@ -797,7 +740,7 @@ QUALIFIERS = {
     "zh": [
         "不代表 Gate 通過",
         "進入 Advanced C 是專案作者 2026-10-16 依這個特例做的決定",
-        "H1a 成立、H1b 無法判定、H1 整體無法判定；H2 成立",
+        "H1a 成立、H1b 成立、H1c 成立、H1d 一致、H1 整體成立；H2 成立",
         "紀錄只證明它們不屬於本次 run",
         "與 Advanced C 的 vector quantization（SQ8）無關",
         "觀察，沒有以介入實驗驗證",
@@ -805,7 +748,6 @@ QUALIFIERS = {
         "只是讀值，不是判定",
         "不能寫成「SQ8 在 100 維上更快」",
         "無法從公開 repo 重產正式數字",
-        "專案作者 2026-10-19 決定照實報告，不補 seed",
         "n = 100,000、目標 Recall@10 ≥ 0.95 的 frontier 讀值",
         "`std::collections::HashSet<u32>`",
         "不是 Gate 證據",

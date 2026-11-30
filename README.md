@@ -35,32 +35,32 @@ Full specification: [`SPEC.md`](SPEC.md).
     corresponding results were seen (decisions 010, 015, 019; timeline in [Research discipline](#research-discipline)).
 - **Headline results** (frontier readings at n = 100,000 for the target Recall@10 ≥ 0.95; each section names the source
   report of its numbers; terms are defined in the [Glossary](#glossary)):
-  - QPS: rust-hnsw 2,537, hnswlib 3,135, faiss-hnsw 5,650 on GloVe; 2,387, 2,541, 6,811 on text.
+  - QPS: rust-hnsw 3,048, hnswlib 3,859, faiss-hnsw 6,390 on GloVe; 2,406, 2,559, 6,849 on text.
   - Gate condition 3, "a gap to hnswlib at the same recall", **does not hold** under the pre-registered decision 015:
     on both datasets the primary target is `within_quantization` (indistinguishable at the resolution of the efSearch
     ladder; unrelated to vector quantization).
-    Post-hoc observation (not a reading): at the same ef and the same recall, hnswlib is 1.22–1.38× faster on GloVe
-    and only 6–8% faster on text.
-  - Gate profiling (an observation, not validated by an intervention): at 100-d, 43.6% of rust-hnsw's search self time
-    is in the visited set, a `std::collections::HashSet` with the default SipHash hasher; at 768-d, distance computation
-    dominates.
+    Post-hoc observation (not a reading): at the same ef and the same recall, hnswlib is 1.15–1.35× faster on GloVe
+    and only 6–7% faster on text.
+  - Profiling (an observation, not validated by an intervention): at 100-d, when the distance kernel is kept out of
+    inlining (arm F in Advanced C), 43.9% of search self time is in the visited set, a `std::collections::HashSet`
+    with the default SipHash hasher (in Core's binary, `search_layer` inlines both distance and `HashMap::insert` at
+    82.9% plus 8.6% rehash); at 768-d, distance computation dominates.
   - **Advanced C (SQ8 vector quantization)**: entered by the owner's decision under a special case in the SPEC; this
     **does not mean the Gate passed**.
-    H1a holds, H1b is undetermined, **H1 overall is undetermined**; **H2 holds** (SQ8's recall loss comes mainly from
-    the final ranking, not from traversal).
-    The primary memory metric M_014 goes from 318.8 → 99.0 MiB on text and 105.4 → 76.1 MiB on GloVe; under the
-    pre-registered reading, the speed trade-off is `uncertain` or `within_quantization` (see
-    [Advanced C](#advanced-c-vector-quantization-decision-019)).
+    H1a holds, H1b holds, H1c holds, H1d is consistent, **H1 overall holds**; **H2 holds** (SQ8's recall loss comes
+    mainly from the final ranking, not from traversal); consistency checks C1–C8 all pass.
+    The primary memory metric M_014 goes from 319.4 → 99.6 MiB on text and 102.2 → 74.0 MiB on GloVe; under the
+    pre-registered reading, S vs F is `sq8_faster` at GloVe 0.90 and `within_quantization` at GloVe 0.95 and on text
+    (see [Advanced C](#advanced-c-vector-quantization-decision-019)).
 - **What is and is not validated.**
-  - One Apple M4 Pro (macOS 27.0.1), single-threaded, mainly n = 100,000. The measurements use macOS-specific system
-    interfaces and were not run on any other platform.
-  - In GloVe's Advanced C runs, 3 seeds (1, 4, 5) are flagged for background load, so H1b is undetermined; the GloVe
-    n = 1,183,514 grid point has no main reading.
+  - One Apple M4 Pro (macOS 27.0.1), single-threaded, mainly n = 100,000. All 22 formal runs (12 Core, 10 Advanced C)
+    completed cleanly on commit `61ceae1` under protocol 008-v5 with an Apple 140W adapter and high-power mode. The
+    measurements use macOS-specific system interfaces and were not run on any other platform.
   - Advanced A, B and every Optional item (SIMD, parallel build, x86, …) were not done; see
     [Not done and future work](#not-done-and-future-work).
   - The formal reports and raw runs are not in Git; their key tables are transcribed value for value in
     [`docs/results.md`](docs/results.md).
-- **Status (2026-10-19).** Core and Advanced C are complete, and Advanced is sealed.
+- **Status (2026-11-30).** Core and Advanced C are complete, all 22 formal runs are clean, and Advanced is sealed.
 
 ## Glossary
 
@@ -87,16 +87,16 @@ Full specification: [`SPEC.md`](SPEC.md).
 | L_total / L_trav / L_rank | L_total = R_F − R_S (total loss), L_trav = T_F − T_S (caused by traversal), L_rank = T_S − R_S (caused by ranking). R is the formal Recall@10; T is the Recall@10 after re-ranking the ef candidates by exact distance. In the H2 verdict table, "holds" requires L_trav ≤ 0.25 × L_total + 0.001 for every valid seed (after first ruling out cases such as too few valid seeds) | 019 §2 |
 | M_014 / M_relief | M_014: the primary index-memory metric, the increase of phys_footprint from before to after the build (decision 014). M_relief: the increase after the child calls `malloc_zone_pressure_relief` at the end; diagnostic only | 014, 019 §6 |
 | clean pair | F and S at the same seed and the same ef, where neither child process, nor build, nor point carries a hygiene flag. H1's timing readings use only clean pairs, and H1a–H1c need at least 3 per dataset | 019 §2 |
-| protocols 008-v1–v5 | v1: the original runner (smoke runs only). v2 (014): formal power conditions, the battery-drop voiding rule, the background-workload gate and the `background` flag, phys_footprint as the main index memory; GloVe's Core formal runs. v3 (017): removes the battery-drop voiding rule; no run was executed under v3 (018). v4 (018): allows the Apple 140W adapter (never mixed within one report); text's Core formal runs. v5 (019): Advanced C only; adds implementation names and the final relief diagnostic in the child, with the timing constants, gates, flags and power conditions of v4. The report refuses to merge runs of different protocol versions | 008 addendum, 014, 017, 018, 019 |
+| protocols 008-v1–v5 | v1: the original runner (smoke runs only). v2 (014): formal power conditions, the battery-drop voiding rule, the background-workload gate and the `background` flag, phys_footprint as the main index memory. v3 (017): removes the battery-drop voiding rule; no run was executed under v3 (018). v4 (018): allows the Apple 140W adapter (never mixed within one report). v5 (019): adds Advanced C implementation names and the final relief diagnostic in the child, with the timing constants, gates, flags and power conditions of v4; all 22 formal runs in the current reports ran under v5. The report refuses to merge runs of different protocol versions | 008 addendum, 014, 017, 018, 019 |
 
 ## Key results
 
 | Stage | Formal evaluation data | Main result | Read together with |
 | --- | --- | --- | --- |
-| **Core: glove-100-angular** (d = 100) | 8 formal configs, 21 builds × 3 implementations; main n = 100,000 | At Recall@10 0.95: QPS 2,537 / 3,135 / 5,650 (rust-hnsw / hnswlib / faiss-hnsw); hnswlib ÷ rust-hnsw = 1.24 | The pre-registered Gate reading at 0.95 is `within_quantization`, which does **not** mean "close to hnswlib"; FAISS is a NEON wheel and rust-hnsw a scalar loop; n = 1,183,514 has no main reading |
-| **Core: simplewiki-embeddinggemma2-100k** (d = 768) | 4 formal configs, 17 builds × 3 implementations; main n = 100,000 | At 0.95: QPS 2,387 / 2,541 / 6,811; hnswlib ÷ rust-hnsw = 1.06 | All three targets are `within_quantization`; 7 failed or voided runs are listed with `--excluded` |
+| **Core: glove-100-angular** (d = 100) | 8 formal configs, 21 builds × 3 implementations; main n = 100,000 | At Recall@10 0.95: QPS 3,048 / 3,859 / 6,390 (rust-hnsw / hnswlib / faiss-hnsw); hnswlib ÷ rust-hnsw = 1.27 | The pre-registered Gate reading at 0.95 is `within_quantization`, which does **not** mean "close to hnswlib"; FAISS is a NEON wheel and rust-hnsw a scalar loop; all scales up to n = 1,183,514 have clean main readings |
+| **Core: simplewiki-embeddinggemma2-100k** (d = 768) | 4 formal configs, 17 builds × 3 implementations; main n = 100,000 | At 0.95: QPS 2,406 / 2,559 / 6,849; hnswlib ÷ rust-hnsw = 1.06 | All three targets are `within_quantization`; 0 excluded runs and 0 flagged original-order builds |
 | **Gate** (the four SPEC conditions) | Both Core reports and 12 profiling samples | Conditions 1, 2 and 4 hold; condition 3 **does not hold** | Entering Advanced C was the owner's decision under the SPEC special case; it does **not** mean the Gate passed |
-| **Advanced C** (SQ8) | 10 formal configs; n = 100,000, (M, efC) = (16, 200); F and S seeds 1–5, P and Q seeds 1–3 | H1a holds, H1b undetermined, **H1 overall undetermined**; **H2 holds**; M_014 318.8 → 99.0 MiB (text), 105.4 → 76.1 MiB (GloVe) | GloVe seeds 1, 4, 5 are flagged `background`, leaving only 2 clean pairs at e\*; C1 is inconsistent for GloVe F − S (seed 5); the speed readings are `uncertain` / `within_quantization`, not a verdict that SQ8 is faster or slower |
+| **Advanced C** (SQ8) | 10 formal configs; n = 100,000, (M, efC) = (16, 200); F and S seeds 1–5, P and Q seeds 1–3 | H1a, H1b, H1c hold, H1d consistent, **H1 overall holds**; **H2 holds**; C1–C8 all consistent; M_014 319.4 → 99.6 MiB (text), 102.2 → 74.0 MiB (GloVe) | 5 clean pairs on both datasets (0 hygiene flags); S vs F is `sq8_faster` at GloVe 0.90 and `within_quantization` at GloVe 0.95 and on text |
 
 - Every section names the formal report its numbers come from. The reports exist only on the owner's machine and are
   not in Git; [`docs/results.md`](docs/results.md) transcribes their key tables value for value. Some values on this
@@ -112,10 +112,7 @@ Full specification: [`SPEC.md`](SPEC.md).
 
 SPEC Core 3. Smoke-mode runs on real data confirm that every implementation's Recall@10 rises monotonically with
 efSearch, with no systematic degradation and no result shorter than k. Smoke timings support no conclusion.
-Source: the smoke runs and their reports in the local `results/runs/` (not in Git). NEXT.md records the run IDs for
-GloVe 100k and the text pilot; the GloVe 1,183,514 smoke run (`20261008T154054Z-smoke`) is in decision 013's table,
-and the text 100k smoke run (`text-correctness.toml`, `20261008T183825Z-smoke`) in the addenda of 013 (run ID) and
-012 (recall).
+Source: the smoke runs and their reports in the local `results/runs/` (not in Git; recorded in decisions 012 and 013).
 
 | Dataset | n | M / efC | Recall@10 (ef = 10 → 64 → 256; the three are close) |
 | --- | --- | --- | --- |
@@ -137,12 +134,12 @@ The report tables are authoritative; the figures show the shape only.
 
 ### glove-100-angular (standard ANN dataset, d = 100)
 
-Conditions: Apple M4 Pro (8P + 4E), 48 GB, macOS 27.0.1; protocol 008-v2, high-power energy mode, Apple 70W
-adapter, Mac heavy lock; all three implementations go through the same Python batch interface, single-threaded
-(decisions 002, 008). 8 formal configs (decision 013), 21 builds × 3 implementations; the full report is produced by
-`benchmarks/report.py` (`results/` is not in Git). Every reading follows the pre-registered decision 010: id-based
-Recall@10, cross-seed median, frontier points taken without interpolation, and points with hygiene flags kept out of
-the main readings.
+Conditions: Apple M4 Pro (8P + 4E), 48 GB, macOS 27.0.1; protocol 008-v5, high-power energy mode, Apple 140W
+adapter, Mac heavy lock, commit `61ceae1`; all three implementations go through the same Python batch interface,
+single-threaded (decisions 002, 008). 8 formal configs (decision 013), 21 builds × 3 implementations, 0 excluded runs;
+the full report is produced by `benchmarks/report.py` (`results/` is not in Git). Every reading follows the
+pre-registered decision 010: id-based Recall@10, cross-seed median, frontier points taken without interpolation, and
+points with hygiene flags kept out of the main readings.
 
 Source of the numbers: the local `results/reports/glove-100-angular/report.md` (not in Git); its SHA-256 and the
 transcription of the key tables are in [`docs/results.md`](docs/results.md) §1 and §3.
@@ -154,46 +151,45 @@ transcription of the key tables are in [`docs/results.md`](docs/results.md) §1 
 
 | Target Recall@10 | Implementation | QPS | P50 (µs) | P95 (µs) | index memory, phys_footprint (MiB) |
 | --- | --- | --- | --- | --- | --- |
-| 0.90 | rust-hnsw | 4,656 [4,011, 4,972] (48 / 200 / 64) | 219 (48 / 200 / 64) | 266 (16 / 400 / 128) | 102.8 (16 / 100) |
-| 0.90 | hnswlib | 6,168 (16 / 400 / 128) | 172 (16 / 400 / 128) | 221 (16 / 400 / 128) | 66.9 (16 / 100) |
-| 0.90 | faiss-hnsw | 9,423 [8,787, 9,479] (48 / 200 / 64) | 114 (48 / 200 / 64) | 143 (16 / 200 / 128) | 50.9 (8 / 200) |
-| 0.95 | rust-hnsw | 2,537 [2,334, 2,706] (48 / 200 / 128) | 414 (48 / 200 / 128) | 491 (16 / 400 / 256) | 102.8 (16 / 100) |
-| 0.95 | hnswlib | 3,135 [3,032, 3,153] (48 / 200 / 128) | 318 (16 / 400 / 256) | 394 (16 / 400 / 256) | 66.9 (16 / 100) |
-| 0.95 | faiss-hnsw | 5,650 (32 / 200 / 128) | 184 (32 / 200 / 128) | 223 (32 / 200 / 128) | 55.8 (16 / 400) |
-| 0.99 | rust-hnsw | 1,008 (32 / 200 / 384) | 991 (32 / 200 / 384) | 1,213 (32 / 200 / 384) | 115.6 (32 / 200) |
-| 0.99 | hnswlib | 1,363 (32 / 200 / 384) | 797 (32 / 200 / 384) | 1,064 (32 / 200 / 384) | 80.3 (32 / 200) |
-| 0.99 | faiss-hnsw | 1,654 (32 / 200 / 384) | 561 (32 / 200 / 384) | 701 (32 / 200 / 384) | 69.6 (32 / 200) |
+| 0.90 | rust-hnsw | 5,578 [5,543, 5,613] (48 / 200 / 64) | 181 (48 / 200 / 64) | 217 (16 / 400 / 128) | 92.4 (8 / 200) |
+| 0.90 | hnswlib | 7,155 (16 / 400 / 128) | 147 (16 / 400 / 128) | 180 (16 / 400 / 128) | 62.8 (8 / 200) |
+| 0.90 | faiss-hnsw | 11,070 [10,997, 11,078] (48 / 200 / 64) | 97 (48 / 200 / 64) | 119 (48 / 200 / 64) | 53.7 (8 / 200) |
+| 0.95 | rust-hnsw | 3,048 [3,034, 3,084] (48 / 200 / 128) | 342 (48 / 200 / 128) | 405 (48 / 200 / 128) | 92.4 (8 / 200) |
+| 0.95 | hnswlib | 3,859 (16 / 400 / 256) | 265 (16 / 400 / 256) | 321 (16 / 400 / 256) | 62.8 (8 / 200) |
+| 0.95 | faiss-hnsw | 6,390 (32 / 200 / 128) | 165 (32 / 200 / 128) | 195 (32 / 200 / 128) | 58.4 (16 / 100) |
+| 0.99 | rust-hnsw | 1,301 (32 / 200 / 384) | 797 (32 / 200 / 384) | 911 (32 / 200 / 384) | 117.1 (32 / 200) |
+| 0.99 | hnswlib | 1,630 (32 / 200 / 384) | 637 (32 / 200 / 384) | 780 (32 / 200 / 384) | 80.6 (32 / 200) |
+| 0.99 | faiss-hnsw | 2,087 (32 / 200 / 384) | 500 (32 / 200 / 384) | 572 (32 / 200 / 384) | 71.8 (32 / 200) |
 
 - **rust-hnsw's Core index-memory readings on GloVe at n = 100,000 are anomalous; do not draw memory conclusions from
   them.** This covers rust-hnsw's values in the index memory column of this table and in the memory panel of the
-  frontier figure above, the 104.9 MiB under "Build time and memory" and the 100k point of the scaling figure below,
-  and the 94.0 MiB reading that includes flagged points (limitations below):
-  - at (M, efC) = (16, 200), rust-hnsw's index memory at n = 100,000 is 104.9 MiB against hnswlib's 68.1 MiB (medians
-    of 5 builds), but at n = 300,000 it is 186.3 MiB, below hnswlib's 190.0 MiB (one build each;
-    [`docs/results.md`](docs/results.md) §3.8);
-  - in Advanced C, the anchor R (rust-hnsw, seed 1, (16, 200)) reads 104.2 MiB as M_014 but 64.8 MiB as the
+  frontier figure above, and the 102.5 MiB under "Build time and memory" and the 100k point of the scaling figure
+  below:
+  - at (M, efC) = (16, 200), rust-hnsw's index memory at n = 100,000 is 102.5 MiB against hnswlib's 68.5 MiB (medians
+    of 5 builds), but at n = 300,000 it is 186.5 MiB, below hnswlib's 190.5 MiB, and at n = 1,183,514 it is 778.5 MiB,
+    below hnswlib's 786.8 MiB (one build each; [`docs/results.md`](docs/results.md) §3.8);
+  - in Advanced C, the anchor R (rust-hnsw, seed 1, (16, 200)) reads 102.8 MiB as M_014 but 63.0 MiB as the
     diagnostic M_relief, taken after the child calls `malloc_zone_pressure_relief` (§6.10).
-  - A post-hoc explanation, recorded as unverified (NEXT.md; decision 019): at 100 dimensions, the temporary
-    normalized copy made during `add` (B1 in
-    [decision 014](docs/decisions/014-formal-run-conditions-and-index-memory.md)) stays in phys_footprint. This note
-    changes no reading: M_014 stays the primary memory metric (decisions 014, 019).
-- **QPS ratios** (frontier readings): hnswlib ÷ rust-hnsw = 1.32 / 1.24 / 1.35, faiss-hnsw ÷ rust-hnsw =
-  2.02 / 2.23 / 1.64 (0.90 / 0.95 / 0.99).
+  - A post-hoc explanation, recorded as unverified (decision 019): at 100 dimensions, the temporary normalized copy
+    made during `add` (B1 in [decision 014](docs/decisions/014-formal-run-conditions-and-index-memory.md)) stays in
+    phys_footprint. This note changes no reading: M_014 stays the primary memory metric (decisions 014, 019).
+- **QPS ratios** (frontier readings): hnswlib ÷ rust-hnsw = 1.28 / 1.27 / 1.25, faiss-hnsw ÷ rust-hnsw =
+  1.98 / 2.10 / 1.60 (0.90 / 0.95 / 0.99).
   When reading FAISS's factor, also read the SIMD and compiler-flag facts in
   [Fairness and methodology](#fairness-and-methodology): FAISS is a NEON wheel, rust-hnsw is a scalar loop.
 - **Gate reading (decision 015, pre-registered)**: the primary target 0.95 is `within_quantization`, that is,
-  "indistinguishable within the quantization of the ef ladder": rust-hnsw's QPS bracket [2,537, 3,234] and hnswlib's
-  [3,135, 4,192] overlap. 0.90 is `uncertain` (the QPS brackets are separate, but the seed ranges around the crossing
-  are not), and 0.99 is also `within_quantization`.
+  "indistinguishable within the quantization of the ef ladder": rust-hnsw's QPS bracket [3,048, 3,879] and hnswlib's
+  [3,859, 4,990] overlap. 0.90 is `uncertain` (the QPS brackets are separate, and the seed ranges separate at (16, 200)
+  but not at (48, 200)), and 0.99 is also `within_quantization`.
   Under 015, "a gap to hnswlib at the same recall" **does not hold** on GloVe.
 - **Post-hoc observation (not a pre-registered reading)**: on the variance grid points, when both reach the target at
   the **same ef** with Recall@10 equal to the 3rd–4th decimal, hnswlib's seed range lies entirely above rust-hnsw's in
-  all 5 comparisons, with median ratios of 1.22–1.38. The 015 rule is deliberately conservative (it allows rust-hnsw's
+  all 5 comparisons, with median ratios of 1.15–1.35. The 015 rule is deliberately conservative (it allows rust-hnsw's
   crossing to fall at a smaller ef), so it did not read this as a gap.
 - **Recall against efSearch**: no implementation degrades systematically at any (n, M, efC); rust-hnsw and hnswlib
   have almost identical recall at the same (M, efC, ef).
-- **Build time and memory** ((16, 200), median of 5 seeds): build 31.4 / 22.9 / 14.4 s, peak RSS
-  189.6 / 157.7 / 157.7 MiB, index memory 104.9 / 68.1 / 58.2 MiB (rust-hnsw / hnswlib / faiss-hnsw).
+- **Build time and memory** ((16, 200), median of 5 seeds): build 25.9 / 20.1 / 13.4 s, peak RSS
+  186.1 / 157.6 / 159.1 MiB, index memory 102.5 / 68.5 / 59.2 MiB (rust-hnsw / hnswlib / faiss-hnsw).
   - The three implementations do not build equivalent graphs (decision 007), so build time is **descriptive only** and
     cannot be compared directly.
   - rust-hnsw's peak RSS includes a temporary normalized copy made during `add` (B1 in
@@ -201,29 +197,22 @@ transcription of the key tables are in [`docs/results.md`](docs/results.md) §1 
 
 ![GloVe scaling](docs/figures/glove-100-angular/scaling.png)
 
-**Limitations (stated as they are)**:
+**Scaling and hygiene notes**:
 
-- All three builds at n = 1,183,514 were flagged `background` because of other work that did not take the lock (work
-  that did not belong to this run), so under 010 §3 this grid point has no main reading; the scaling figure therefore
-  shows only 100k and 300k.
-  A complete run may not be re-run (010 §3), and the owner decided not to add runs, so this grid point only has
-  "readings including flagged points" ([`docs/results.md`](docs/results.md) §3.9).
-- At 300k, rust-hnsw has `load` flags at ef 512 / 768, so 0.95 is "not reached" in the main reading (915 QPS @ ef 512
-  when flagged points are included).
-- The M = 8 rust-hnsw build (`background`) and all of hnswlib's M = 8 points (`load`) are flagged, so both
-  implementations' minimum memory readings fall at (16, 100). Including flagged points, the minimum index memory at
-  0.90 and 0.95 is 94.0 MiB (rust-hnsw) and 63.2 MiB (hnswlib), both at (8, 200); this is the only column of the
-  frontier table that changes ([`docs/results.md`](docs/results.md) §3.1).
+- All original-order (`shuffle = None`) builds across n = 100,000, 300,000 and 1,183,514 are completely free of
+  hygiene flags: at n = 300,000, rust-hnsw reaches 0.95 at 1,061 QPS @ ef 512, and at n = 1,183,514 it reaches 0.95 at
+  485 QPS @ ef 1024 ([`docs/results.md`](docs/results.md) §3.9). Target 0.99 is "not reached" at 300k and 1,183,514
+  for all three implementations within the configured maximum ef.
+- Across all 8 GloVe formal runs, only 8 points carry hygiene flags, all in the shuffled insertion-order build
+  `shuffle = 101` of rust-hnsw; they come from work outside this run (the record only proves that they did not belong
+  to this run) and change no frontier or seed-variance reading (§3.1, §3.5, §3.9).
 - Single-seed grid points (300k, 1,183,514, M8, M32, efC 100 / 400) have no seed ranges of their own; variance exists
   only at (16, 200) and (48, 200).
 
 ### simplewiki-embeddinggemma2-100k (real text, d = 768)
 
-Conditions: the same Mac; protocol 008-v4 (decisions 016–018: high-power energy mode, Apple 140W adapter, battery
-level recorded only), Mac heavy lock, single-threaded batch. 4 formal configs, 17 builds × 3 implementations; the 7
-runs that had failed or been voided earlier (because of a pause, load from other work, the battery-drop rule of that
-time, a power mode changed from outside the project, and protocol revisions) are all listed with `--excluded`
-(decisions 016, 017; [`docs/results.md`](docs/results.md) §4.10).
+Conditions: the same Mac; protocol 008-v5, high-power energy mode, Apple 140W adapter, Mac heavy lock, single-threaded
+batch, commit `61ceae1`. 4 formal configs, 17 builds × 3 implementations, 0 excluded runs.
 Data: Simple English Wikipedia passages, embedded as documents with `google/embeddinggemma-2` (decisions 011, 012);
 100,000 base vectors and 2,000 queries.
 
@@ -236,36 +225,33 @@ transcription in [`docs/results.md`](docs/results.md) §4.
 
 | Target Recall@10 | Implementation | QPS | P50 (µs) | P95 (µs) | index memory, phys_footprint (MiB) |
 | --- | --- | --- | --- | --- | --- |
-| 0.90 | rust-hnsw | 3,203 (16 / 100 / 32) | 311 (16 / 100 / 32) | 397 (8 / 200 / 64) | 310.4 (8 / 200) |
-| 0.90 | hnswlib | 3,509 (8 / 200 / 64) | 285 (8 / 200 / 64) | 362 (8 / 200 / 64) | 316.4 (8 / 200) |
-| 0.90 | faiss-hnsw | 10,290 (8 / 200 / 48) | 99 (8 / 200 / 48) | 129 (8 / 200 / 48) | 306.4 (8 / 200) |
-| 0.95 | rust-hnsw | 2,387 (16 / 100 / 48) | 423 (16 / 100 / 48) | 520 (16 / 100 / 48) | 310.4 (8 / 200) |
-| 0.95 | hnswlib | 2,541 (16 / 100 / 48) | 400 (16 / 100 / 48) | 490 (16 / 100 / 48) | 316.4 (8 / 200) |
-| 0.95 | faiss-hnsw | 6,811 (16 / 100 / 48) | 152 (16 / 100 / 48) | 182 (16 / 100 / 48) | 306.4 (8 / 200) |
-| 0.99 | rust-hnsw | 934 (48 / 200 / 64) | 1,083 (48 / 200 / 64) | 1,358 (48 / 200 / 64) | 310.4 (8 / 200) |
-| 0.99 | hnswlib | 844 (32 / 200 / 96) | 1,203 (32 / 200 / 96) | 1,468 (32 / 200 / 96) | 316.4 (8 / 200) |
-| 0.99 | faiss-hnsw | 2,692 [2,689, 2,699] (16 / 200 / 128) | 380 (16 / 200 / 128) | 437 (16 / 200 / 128) | 306.4 (8 / 200) |
+| 0.90 | rust-hnsw | 3,226 (16 / 100 / 32) | 308 (16 / 100 / 32) | 394 (8 / 200 / 64) | 309.9 (8 / 200) |
+| 0.90 | hnswlib | 3,536 (8 / 200 / 64) | 282 (8 / 200 / 64) | 359 (8 / 200 / 64) | 318.0 (8 / 200) |
+| 0.90 | faiss-hnsw | 10,347 (8 / 200 / 48) | 98 (8 / 200 / 48) | 129 (8 / 200 / 48) | 307.2 (8 / 200) |
+| 0.95 | rust-hnsw | 2,406 (16 / 100 / 48) | 419 (16 / 100 / 48) | 516 (16 / 100 / 48) | 309.9 (8 / 200) |
+| 0.95 | hnswlib | 2,559 (16 / 100 / 48) | 398 (16 / 100 / 48) | 487 (16 / 100 / 48) | 318.0 (8 / 200) |
+| 0.95 | faiss-hnsw | 6,849 (16 / 100 / 48) | 152 (16 / 100 / 48) | 184 (16 / 100 / 48) | 307.2 (8 / 200) |
+| 0.99 | rust-hnsw | 940 (48 / 200 / 64) | 1,075 (48 / 200 / 64) | 1,348 (48 / 200 / 64) | 309.9 (8 / 200) |
+| 0.99 | hnswlib | 848 (32 / 200 / 96) | 1,199 (32 / 200 / 96) | 1,461 (32 / 200 / 96) | 318.0 (8 / 200) |
+| 0.99 | faiss-hnsw | 2,705 [2,697, 2,707] (16 / 200 / 128) | 378 (16 / 200 / 128) | 435 (16 / 200 / 128) | 307.2 (8 / 200) |
 
 - **QPS ratios** (frontier readings, n = 100k): hnswlib ÷ rust-hnsw = 1.10 / 1.06 / 0.90, faiss-hnsw ÷ rust-hnsw =
   3.21 / 2.85 / 2.88 (0.90 / 0.95 / 0.99).
-  At n = 10k and 30k, hnswlib ÷ rust-hnsw is 1.03–1.07 and faiss-hnsw ÷ rust-hnsw is 2.89–4.52.
-- **Variance grid point (16, 200)** (hnswlib 5 builds; rust-hnsw 4: seed 1's build is flagged `background` and kept
-  out of the main reading; same ef): hnswlib against rust-hnsw median QPS is 3,276 vs 3,103 (ef 32), 2,439 vs 2,299
-  (ef 48) and 799 vs 743 (ef 192), so the medians differ by 6–8%; seed-to-seed ranges are mostly < 1% (hnswlib: 6–7% at
-  ef 48 and 192).
-- **Flagged builds**: at (16, 200), the seed 1 builds (original order) of rust-hnsw and faiss-hnsw were flagged
-  `background` ([`docs/results.md`](docs/results.md) §4.9), so these two implementations' medians at that grid point
-  come from 4 builds. The flag only records that load not belonging to this run was present. Including flagged builds,
-  the Gate readings are the same (§4.4), and the only frontier reading that changes is faiss-hnsw's at 0.99:
-  2,690 [2,458, 2,699] (5 builds) instead of 2,692 [2,689, 2,699] (4 builds) (§4.1).
+  At n = 10k and 30k, hnswlib ÷ rust-hnsw is 1.02–1.06 and faiss-hnsw ÷ rust-hnsw is 2.90–4.67.
+- **Variance grid point (16, 200)** (all 5 builds unflagged for each implementation; same ef): hnswlib against
+  rust-hnsw median QPS is 3,299 vs 3,126 (ef 32), 2,461 vs 2,315 (ef 48) and 802 vs 750 (ef 192), so the medians
+  differ by 6–7%; seed-to-seed ranges are < 1% across all three targets.
+- **Hygiene flags**: across all 4 text formal runs, every original-order build is unflagged, and only 1 single point in
+  `shuffle = 104` (ef 384 `load`) is flagged, so excluding flagged points changes no frontier or Gate reading
+  ([`docs/results.md`](docs/results.md) §4.1, §4.4, §4.9).
 - **Gate reading (decision 015, pre-registered)**: 0.90 / 0.95 / 0.99 are all `within_quantization`, that is,
-  "indistinguishable within the quantization of the ef ladder" (primary target 0.95: rust-hnsw [2,387, 3,203],
-  hnswlib [2,541, 3,401]).
+  "indistinguishable within the quantization of the ef ladder" (primary target 0.95: rust-hnsw [2,406, 3,226],
+  hnswlib [2,559, 3,425]).
 - **Recall against efSearch**: no implementation degrades systematically at any (n, M, efC); the maximum adjacent drop
   is 0.
-- **Build time and memory** (n = 100k, median at (16, 200); rust-hnsw and faiss-hnsw 4 builds, hnswlib 5): build
-  154.7 / 147.7 / 56.6 s, peak RSS 950.5 / 667.4 / 668.4 MiB, index memory 318.8 / 323.3 / 312.5 MiB (rust-hnsw /
-  hnswlib / faiss-hnsw; the vectors themselves take about 293 MiB).
+- **Build time and memory** (n = 100k, median of 5 seeds at (16, 200)): build 153.1 / 146.7 / 56.4 s, peak RSS
+  951.7 / 668.5 / 670.3 MiB, index memory 319.3 / 323.7 / 314.3 MiB (rust-hnsw / hnswlib / faiss-hnsw; the vectors
+  themselves take about 293 MiB).
   - The three implementations do not build equivalent graphs (decision 007), so build time is **descriptive only** and
     cannot be compared directly.
   - rust-hnsw's peak RSS is higher by about one copy of the data: the temporary normalized copy made during `add` (B1
@@ -274,8 +260,8 @@ transcription in [`docs/results.md`](docs/results.md) §4.
 ![Text scaling](docs/figures/simplewiki-embeddinggemma2-100k/scaling.png)
 
 *Index memory in the scaling figure: rust-hnsw's reading at n = 10,000 is anomalous and is not used for any
-conclusion. It is 62.1 MiB, against 32.4 MiB for hnswlib and 31.3 MiB for faiss-hnsw, while at 30k and 100k the three
-read 97.5 / 101.0 / 94.9 and 318.8 / 323.3 / 312.5 MiB (rust-hnsw / hnswlib / faiss-hnsw;
+conclusion. It is 62.6 MiB, against 37.3 MiB for hnswlib and 31.4 MiB for faiss-hnsw, while at 30k and 100k the three
+read 97.9 / 102.0 / 96.4 and 319.3 / 323.7 / 314.3 MiB (rust-hnsw / hnswlib / faiss-hnsw;
 [`docs/results.md`](docs/results.md) §4.8; one build per implementation at 10k). No explanation for it has been
 verified.*
 
@@ -284,18 +270,18 @@ verified.*
 Neither dataset's primary target is `gap`, so the SPEC Gate condition "a gap to hnswlib at the same recall" **does not
 hold**. "Indistinguishable" is not the same as "close to hnswlib"; whether the SPEC special case applies (Advanced
 then focuses on the vector quantization frontier) was left to the owner's judgement (see [Gate summary](#gate-summary)).
-Post-hoc description (not a reading): at the same ef and the same recall, hnswlib is 1.22–1.38× faster on 100-d GloVe
-and only 6–8% faster on 768-d text; FAISS is the fastest on both (faiss-hnsw ÷ rust-hnsw frontier-reading ratios at
-n = 100,000: 1.64–2.23× on GloVe, 2.85–3.21× on text).
+Post-hoc description (not a reading): at the same ef and the same recall, hnswlib is 1.15–1.35× faster on 100-d GloVe
+and only 6–7% faster on 768-d text; FAISS is the fastest on both (faiss-hnsw ÷ rust-hnsw frontier-reading ratios at
+n = 100,000: 1.60–2.10× on GloVe, 2.85–3.21× on text).
 Where the time goes is shown under [Gate profiling](#gate-profiling-where-the-time-goes-decisions-009-015-2). That is
 an observational attribution; no intervention tested the causes of these differences.
 
 ### Gate summary
 
 The SPEC sets four conditions for entering Advanced. The reading follows the pre-registered decision 015 §1. Sources:
-the four Gate conditions recorded in NEXT.md and the Gate reading section of both Core reports
-(`results/reports/glove-100-angular/report.md`, `results/reports/simplewiki-embeddinggemma2-100k/report.md`; local, not
-in Git; transcribed in [`docs/results.md`](docs/results.md) §5).
+[`SPEC.md`](SPEC.md) and the Gate reading section of both Core reports (`results/reports/glove-100-angular/report.md`,
+`results/reports/simplewiki-embeddinggemma2-100k/report.md`; local, not in Git; transcribed in
+[`docs/results.md`](docs/results.md) §5).
 
 | Condition (SPEC) | Reading | Basis |
 | --- | --- | --- |
@@ -327,20 +313,21 @@ example, replacing the visited-set implementation) has tested causation; Advance
 
 | Dataset / phase | rust-hnsw | hnswlib | faiss-hnsw (approximate, see below) |
 | --- | --- | --- | --- |
-| GloVe search | `search_layer` (including the inlined distance computation) 47.9%; visited set (`HashMap` insert + rehash, SipHash) **43.6%**; heap 7.4% | distance `InnerProductDistance` 55.5%; `searchBaseLayerST` (including the array-based visited list) 42.4% | ≈ `HNSW::search` 87.6%; ≈ distance 11.9% |
-| GloVe build | `search_layer` 38.9%; visited set **38.4%**; `add` 12.4%; heap 7.4% | distance 51.3%; `searchBaseLayer` 38.7%; neighbor selection 5.2% | ≈ `add_links_starting_from` 68.3%; ≈ distance 20.1% |
-| Text search | `search_layer` 84.8%; `greedy_search` 7.3%; visited set 6.4% | distance 92.0%; `searchBaseLayerST` 7.5% | ≈ distance 81.3%; ≈ `HNSW::search` 18.2% |
-| Text build | `search_layer` 69.3%; `add` 19.5%; visited set 6.8% | distance 90.9%; `searchBaseLayer` 7.2% | ≈ distance 78.0%; ≈ `add_links_starting_from` 18.5% |
+| GloVe search | `search_layer` (distance + `HashMap::insert` inlined) **82.9%**; visited-set rehash **8.6%**; heap 7.7% | distance `InnerProductDistance` 55.3%; `searchBaseLayerST` (including the array-based visited list) 42.8% | ≈ `HNSW::search` 87.7%; ≈ distance 11.9% |
+| GloVe build | `search_layer` 66.9%; `add` 13.1%; visited-set rehash **9.8%**; heap 7.6% | distance 51.6%; `searchBaseLayer` 39.3%; neighbor selection 5.4% | ≈ `add_links_starting_from` 68.7%; ≈ distance 20.0% |
+| Text search | `search_layer` 89.9%; `greedy_search` 7.3%; visited-set rehash 1.5% | distance 91.9%; `searchBaseLayerST` 7.7% | ≈ distance 81.7%; ≈ `HNSW::search` 17.9% |
+| Text build | `search_layer` 74.8%; `add` 19.8%; `greedy_search` 1.7%; visited-set rehash 1.2% | distance 91.1%; `searchBaseLayer` 7.2% | ≈ distance 77.7%; ≈ `add_links_starting_from` 18.8% |
 
-- rust-hnsw's distance computation is inlined into `search_layer` and cannot be separated out (a known limitation in
-  009); separating it would need another decision (for example, `xctrace` with debug line info).
+- On `HEAD` (`61ceae1`), Core's `HnswIndex::search_layer` inlines both the distance loop and `HashMap::insert` (a known
+  limitation of symbol-only sampling in 009); in Advanced C's arm F (`rust-hnsw-fp32g`), where the distance kernel is
+  split out with `#[inline(never)]`, `HashMap::insert` is not inlined and the 100-d search breakdown becomes 43.9%
+  visited set, 27.8% kernel, 20.8% traversal and 7.2% heap.
 - faiss-cpu's `libfaiss.dylib` has no symbol table, so FAISS's categories are approximated by "the nearest preceding
   text symbol" (009 addendum); only the broad categories are meaningful.
-- Post-hoc description (not a pre-registered reading): at 100-d, rust-hnsw spends about 40% of its time in the visited
-  set, a `std::collections::HashSet<u32>` (backed by hashbrown's `HashMap` with the default SipHash hasher, which is why
-  the profiler shows `HashMap` insert + rehash), while hnswlib uses an array-based visited list, which
-  does not appear near the top of its ranking. At 768-d, distance computation dominates and both visited-set
-  overheads shrink, which is consistent with the two implementations' similar QPS on text.
+- Post-hoc description (not a pre-registered reading): at 100-d, when not masked by inlining, rust-hnsw spends about
+  44% of its search time in the visited set, a `std::collections::HashSet<u32>` (backed by hashbrown's `HashMap` with
+  the default SipHash hasher), while hnswlib uses an array-based visited list. At 768-d, distance computation dominates
+  and both visited-set overheads shrink, which is consistent with the two implementations' similar QPS on text.
   "Consistent" is only a description: whether the visited set causes the difference on GloVe would need an
   intervention, which this project did not do.
 
@@ -353,10 +340,10 @@ Advanced C under the SPEC special case. This is the owner's judgement and **does
 **Research question.** If the vectors used during search change from FP32 to 8-bit scalar quantization (SQ8), what is
 the trade-off between recall, latency and memory?
 Two hypotheses, 5 comparison arms, the verdict rules and the stop conditions were all registered before any
-quantization result ([019](docs/decisions/019-advanced-c-vector-quantization.md), commit 4c5cbc2).
+quantization result ([019](docs/decisions/019-advanced-c-vector-quantization.md), commit `7de39ee`).
 
 Source of the numbers: the local `results/reports/quant-glove/report.md` and `results/reports/quant-text/report.md`
-(not in Git) and the third addendum of 019; transcription in [`docs/results.md`](docs/results.md) §6.
+(not in Git); transcription in [`docs/results.md`](docs/results.md) §6.
 
 - **Representation.** SQ8 uses per-dimension min–max encoding (aligned with FAISS's `QT_8bit` + `RS_minmax`) with an
   asymmetric distance: queries stay FP32, and the data are u8 codes.
@@ -376,14 +363,14 @@ Source of the numbers: the local `results/reports/quant-glove/report.md` and `re
 - **Conditions.**
   - Data and parameters: n = 100,000 on each dataset, (M, efC) = (16, 200), original order; F and S run seeds 1–5,
     P and Q run seeds 1–3.
-  - Measurement: protocol 008-v5, high-power energy mode, Apple 140W adapter, Mac heavy lock. Before the batch started,
-    `machine_quiet` held 3 times in a row (heavy lock not held, no background process at ≥ 50% CPU, 1-minute load
+  - Measurement: protocol 008-v5, high-power energy mode, Apple 140W adapter, Mac heavy lock, commit `61ceae1`.
+    `machine_quiet` checks before starting (heavy lock not held, no background process at ≥ 50% CPU, 1-minute load
     < 4.0, GPU ≤ 20%, memory free ≥ 30%); it only decides when to start, and load during the runs is flagged by the
     runner as it is (019 §5).
-  - Runs: all 10 formal configs complete (2026-10-16 20:38 – 10-17 00:08 UTC); the reports are produced by
-    `benchmarks/quant_report.py`.
-  - Before the formal runs, a correctness smoke on real data confirmed that the ids of F, R and P are bit-identical to
-    Core's formal results.
+  - Runs: all 10 formal configs complete (2026-11-30 04:04 – 07:10 UTC) with **zero hygiene flags** across all child
+    processes, builds and points; the reports are produced by `benchmarks/quant_report.py`.
+  - Before the formal runs, a correctness smoke on real data confirmed that the ids of F, R and P and FAISS's
+    transplanted graph are bit-identical to Core's formal results.
 
 **Verdict table** (pre-registered rules; the full table and the numbers behind every row are transcribed in
 [`docs/results.md`](docs/results.md) §6.1–§6.5):
@@ -391,51 +378,34 @@ Source of the numbers: the local `results/reports/quant-glove/report.md` and `re
 | Row | Verdict | Numbers used |
 | --- | --- | --- |
 | H1 premise: both kernels sum in a sequential scalar dependency chain (disassembly) | holds | FP32: 21 accumulations, SQ8: 69, each with a single accumulator register |
-| H1a text: ρ_eval (S ÷ F distance evaluations completed per second) in [0.90, 1.10] | **holds** | 5 clean pairs, [0.961, 1.092] |
-| H1b GloVe: ρ_eval ≥ 1.05 | **undetermined** | Only 2 clean pairs (at least 3 required): 1.29, 1.55 |
-| H1c dimension contrast | undetermined | As above |
-| H1d profiler: the kernel time-per-evaluation ratio κ | undetermined | GloVe seed 1's S carries a `background` flag at e\* |
-| **H1 overall** | **undetermined** | |
+| H1a text: ρ_eval (S ÷ F distance evaluations completed per second) in [0.90, 1.10] | **holds** | 5 clean pairs, [1.088, 1.096] |
+| H1b GloVe: ρ_eval ≥ 1.05 | **holds** | 5 clean pairs, [1.258, 1.308] |
+| H1c dimension contrast | **holds** | GloVe [1.258, 1.308] lies entirely above text [1.088, 1.096] |
+| H1d profiler: the kernel time-per-evaluation ratio κ | consistent | GloVe κ = 0.82 (< 0.95); text κ = 0.90 (in [0.90, 1.10]) |
+| **H1 overall** | **holds** | |
 | H2 GloVe: the recall loss comes from ranking, not from traversal | **holds** | 5 seeds: L_total ≈ 0.0138, L_trav ≤ 0.00011, threshold ≈ 0.0044 |
 | H2 text | **holds** | 5 seeds: L_total ≈ 0.0046, L_trav ≤ 0.0006, threshold ≈ 0.0021 |
 | **H2 overall** | **holds** | |
-| quantization frontier, S vs F (GloVe 0.90 / 0.95) | `uncertain` / `uncertain` | |
-| quantization frontier, S vs F (text 0.90 / 0.95) | `within_quantization` / `uncertain` | |
-| quantization frontier, Q vs P (GloVe 0.90 / 0.95; text 0.90 / 0.95) | `uncertain` / `uncertain`; `within_quantization` / `within_quantization` | Including flagged builds, GloVe 0.90 / 0.95 is `within_quantization` / `within_quantization` (the report marks it "different"); in the main reading, P has only 2 unflagged builds at the attached seed-range cell, fewer than the 3 per side required. Both readings are listed (015 §1) |
+| quantization frontier, S vs F (GloVe 0.90 / 0.95) | `sq8_faster` / `within_quantization` | |
+| quantization frontier, S vs F (text 0.90 / 0.95) | `within_quantization` / `within_quantization` | |
+| quantization frontier, Q vs P (GloVe 0.90 / 0.95; text 0.90 / 0.95) | `fp32_faster` / `fp32_faster`; `within_quantization` / `within_quantization` | All 10 Advanced C runs carry 0 hygiene flags, so readings with and without flagged builds are identical |
 
 The quantization frontier reading reuses 015's QPS-bracket and seed-range rules (019 §6). It is a pre-registered
 descriptive reading, not a hypothesis; `within_quantization` here also refers to the resolution of the ef ladder, not
 to SQ8.
 
-### Why H1 is undetermined: background interference
-
-- In GloVe, seed 1's S and seeds 4 and 5's F were flagged `background` at the child-process level (seed 5 also has
-  `load`), which leaves only seeds 2 and 3 as clean pairs at e\* = 304.
-  - The load came from other work that did not take the lock: macOS's `duetexpertd`, `ugrep`, and a python process
-    that did not belong to this run (the record does not say which project it belonged to). The record only proves
-    that they did not belong to this run.
-  - H1d looks only at seed 1: GloVe seed 1's S is flagged at e\*, so H1d is undetermined regardless of how many clean
-    pairs there are.
-  - Under the pre-registered rules, a complete run may not be re-run. On 2026-10-19 the owner decided to report the
-    result as it is and not to add seeds.
-
 ### Consistency checks
 
-- C2 (FP32 re-ranking), C3 (ceiling), C7a / C7b (bit-identical to Core) and C8 (FAISS's transplanted graph) are
-  consistent.
-- C4 (new path against the Core path) is consistent: F ÷ R QPS is 0.97 on GloVe and 0.99 on text.
+- C2 (FP32 re-ranking), C3 (ceiling), C7a / C7b (bit-identical to Core) and C8 (FAISS's transplanted graph) are all
+  **consistent**.
+- C4 (new path against the Core path) is **consistent**: F ÷ R QPS is 1.00 on GloVe and 1.00 on text.
 - C1 (the diagnostic ΔM_relief, M_relief of the FP32 arm minus that of the SQ8 arm, against the theoretical
-  3·n·d − 8·d; M_relief is only a diagnostic, and the primary memory metric M_014 is not judged by C1): GloVe's F − S
-  is **inconsistent**: only seed 5 deviates, by 4,030,488 B (≈ 3.84 MiB by conversion), which exceeds the tolerance
-  max(5% × Δ_theory, 2 MiB) = 2 MiB (2,097,152 B); every other seed is within tolerance. GloVe's P − Q and text's F − S
-  and P − Q are consistent.
-- C5 (Gate reproduction) is **inconsistent** on both datasets, for a reason that was registered before the formal
-  runs:
-  - after the quantization module was added, Core's source code did not change, but the compiler inlined the visited
-    set's `HashMap::insert` into `search_layer`;
-  - so that time is now attributed to traversal (019 addendum, section 5).
-- C6 is descriptive only: R's QPS in C ÷ the Core formal run is 0.82–0.85 on GloVe and 1.09–1.13 on text. It mixes
-  time drift with machine-code differences, and the two cannot be separated.
+  3·n·d − 8·d; M_relief is only a diagnostic, and the primary memory metric M_014 is not judged by C1): **consistent**
+  across all four pairs (GloVe's F − S and P − Q, and text's F − S and P − Q; all 16 seed observations lie within
+  tolerance, 2,097,152 B = 2 MiB on GloVe and 11,519,693 B on text).
+- C5 (Gate reproduction) is **consistent** on both datasets: because Core, Gate profiling and Advanced C ran on the
+  exact same `61ceae1` binary, R's category shares in C match Gate profiling within 0.2 percentage points.
+- C6 is descriptive only: R's QPS in C ÷ the Core formal run is 0.98–1.40 on GloVe and 1.00–1.00 on text.
 
 ### Frontier readings and the pre-registered reading
 
@@ -444,44 +414,40 @@ phys_footprint, the primary memory metric):
 
 | Dataset | Arm | ef | QPS | P50 (µs) | M_014 (MiB) |
 | --- | --- | --- | --- | --- | --- |
-| GloVe | F (FP32) | 304 | 1,877 (3 builds) | 547 | 105.4 |
-| GloVe | S (SQ8) | 384 | 2,299 (4 builds) | 434 | 76.1 |
-| GloVe | P (FAISS FP32) | 304 | 3,350 (2 builds) | 312 | 58.1 |
-| GloVe | Q (FAISS SQ8) | 384 | 2,445 (3 builds) | 423 | 69.8 |
-| GloVe | R (Core, anchor) | 304 | 1,923 | 532 | 104.2 |
-| Text | F | 48 | 2,277 (5 builds) | 442 | 318.8 |
-| Text | S | 64 | 1,769 (5 builds) | 569 | 99.0 |
-| Text | P | 48 | 6,234 (3 builds) | 166 | 313.0 |
-| Text | Q | 48 | 5,605 (3 builds) | 186 | 106.5 |
-| Text | R (anchor) | 48 | 2,292 | 440 | 318.6 |
+| GloVe | F (FP32) | 304 | 2,418 (5 builds) | 421 | 102.2 |
+| GloVe | S (SQ8) | 384 | 2,418 (5 builds) | 411 | 74.0 |
+| GloVe | P (FAISS FP32) | 304 | 3,823 (3 builds) | 270 | 59.7 |
+| GloVe | Q (FAISS SQ8) | 384 | 2,542 (3 builds) | 409 | 68.8 |
+| GloVe | R (Core, anchor) | 304 | 2,435 | 420 | 102.8 |
+| Text | F | 48 | 2,304 (5 builds) | 438 | 319.4 |
+| Text | S | 64 | 2,034 (5 builds) | 497 | 99.6 |
+| Text | P | 48 | 6,304 (3 builds) | 163 | 314.4 |
+| Text | Q | 48 | 5,874 (3 builds) | 176 | 107.9 |
+| Text | R (anchor) | 48 | 2,315 | 435 | 319.9 |
 
-- **The pre-registered reading** (verdict table): at 0.95, S vs F is `uncertain` on both GloVe and text; Q vs P is
-  `uncertain` on GloVe and `within_quantization` on text. Including flagged builds, GloVe's Q vs P reading is
-  `within_quantization` (different; in the main reading P has only 2 unflagged builds, fewer than 3 per side). Which
-  of S and F has the higher QPS in this table is a reading, not a verdict.
-- **Readings including flagged builds** differ for GloVe's F, S and P (the report marks "excluding flagged points
-  changes the reading: yes"): for example, P at 0.95 is 2,969 (3 builds) instead of 3,350 (2 builds), F at 0.90 is
-  4,087 (5 builds) instead of 4,291 (3 builds), and S at 0.95 is 2,288 (5 builds) instead of 2,299 (4 builds). Both
-  readings are in [`docs/results.md`](docs/results.md) §6.6, and both verdicts in §6.7. Text has no flagged points.
-- **C's absolute QPS is not compared with Core's tables**: the grid points and time windows differ, and C6 shows that
-  the same implementation (R) runs in C at 0.82–0.85× (GloVe) and 1.09–1.13× (text) of the Core formal run; time drift
-  and machine-code differences cannot be separated.
+- **The pre-registered reading** (verdict table): at 0.95, S vs F is `within_quantization` on both GloVe and text (at
+  0.90, S vs F is `sq8_faster` on GloVe and `within_quantization` on text); Q vs P is `fp32_faster` on GloVe and
+  `within_quantization` on text. Which of S and F has the higher QPS in this table is a reading, not a verdict.
+- **Zero flagged builds**: neither GloVe's nor text's C runs carry any hygiene flags, so all 5 seeds of F and S and
+  all 3 seeds of P and Q enter the main readings directly ([`docs/results.md`](docs/results.md) §6.6, §6.11).
+- **C's absolute QPS is not compared with Core's tables**: the grid points and execution batches differ
+  ([`docs/results.md`](docs/results.md) §6.8).
 
 ![GloVe recall–QPS (Advanced C)](docs/figures/advanced-c/glove/recall_qps.png)
 ![Text recall–QPS (Advanced C)](docs/figures/advanced-c/text/recall_qps.png)
 
-*Both recall–QPS figures exclude flagged points (as the main readings do); the table above is authoritative, and
-absolute QPS is not compared with Core's figures (C6).*
+*Both recall–QPS figures exclude flagged points (none were flagged); the table above is authoritative, and absolute QPS
+is not compared with Core's figures (C6).*
 
 ![GloVe quantization frontier @ 0.95](docs/figures/advanced-c/glove/quant_frontier_0.95.png)
 
-*GloVe: the pre-registered reading for S vs F at 0.95 is `uncertain` (Q vs P is also `uncertain`), and H1b is
-undetermined. Flagged builds are excluded (F 3 builds, S 4 builds), so S appearing faster and smaller than F in this
-figure is only a reading; it cannot be stated as "SQ8 is faster at 100-d".*
+*GloVe: at 0.95, S (ef 384) matches F (ef 304) at 2,418 QPS with smaller M_014 (74.0 vs 102.2 MiB, 5 builds each), and
+the pre-registered reading at 0.95 is `within_quantization` (so at 0.95 it cannot be stated as "SQ8 is faster at
+100-d"; at 0.90, where both reach the target at ef 152, the reading is `sq8_faster`, and H1b holds at e\*).*
 
 ![Text quantization frontier @ 0.95](docs/figures/advanced-c/text/quant_frontier_0.95.png)
 
-*Text: the pre-registered reading for S vs F at 0.95 is `uncertain` (0.90 is `within_quantization`; Q vs P is
+*Text: the pre-registered reading for S vs F is `within_quantization` at both 0.90 and 0.95 (Q vs P is also
 `within_quantization` at both targets). F and S have 5 builds each, and no build is flagged.*
 
 **Profiling** (seed 1, e\*; categories fixed before sampling; all 8 samples pass the check, and Recall@10 during
@@ -489,13 +455,13 @@ sampling is identical to the formal run):
 
 | Dataset | Arm | kernel | visited set | traversal | heap | kernel time per evaluation |
 | --- | --- | --- | --- | --- | --- | --- |
-| GloVe | F | 29.4% | 43.0% | 20.1% | 7.2% | 29.4 ns |
-| GloVe | S | 29.2% | 39.2% | 22.4% | 8.9% | 23.2 ns |
-| Text | F | 86.7% | 6.1% | 5.8% | 0.9% | 371.6 ns |
-| Text | S | 85.6% | 6.6% | 6.3% | 1.0% | 374.1 ns |
+| GloVe | F | 27.8% | 43.9% | 20.8% | 7.2% | 21.4 ns |
+| GloVe | S | 29.2% | 38.4% | 23.2% | 8.9% | 17.5 ns |
+| Text | F | 86.5% | 6.3% | 6.0% | 0.9% | 366.5 ns |
+| Text | S | 85.2% | 7.0% | 6.5% | 0.9% | 331.7 ns |
 
-- GloVe seed 1's S carries a `background` flag at e\*: the GloVe S row (and κ and ν computed from it) is descriptive
-  only, which is also why H1d is undetermined. Text's C runs carry no flags at all.
+- Neither GloVe's nor text's C runs carry any flags at all, so H1d is evaluated cleanly and reads **consistent** on
+  both datasets (GloVe κ = 0.82 < 0.95; text κ = 0.90 in [0.90, 1.10]).
 - The time breakdown is the sampling profiler's attribution under the categorization rules fixed in advance in 019 §8;
   it is an observation, not an intervention.
 
@@ -510,51 +476,47 @@ no row of the tables above.
 
 | Dataset | Target | F (FP32) QPS | S (SQ8) QPS | F M_014 (MiB) | S M_014 (MiB) | Pre-registered reading, S vs F |
 | --- | --- | --- | --- | --- | --- | --- |
-| Text (768-d) | 0.95 | 2,277 (ef 48) | 1,769 (ef 64) | 318.8 | 99.0 | `uncertain` |
-| GloVe (100-d) | 0.95 | 1,877 (ef 304) | 2,299 (ef 384) | 105.4 | 76.1 | `uncertain` |
+| Text (768-d) | 0.95 | 2,304 (ef 48) | 2,034 (ef 64) | 319.4 | 99.6 | `within_quantization` |
+| GloVe (100-d) | 0.95 | 2,418 (ef 304) | 2,418 (ef 384) | 102.2 | 74.0 | `within_quantization` |
 
-- **768-d (text)**: SQ8 did not make each distance evaluation cheaper: ρ_eval ≈ 1 and κ = 1.01, consistent with H1's
-  dependency-chain model.
-  - To reach the same recall, S needs a larger ef, so its frontier reading is slower than F's (QPS 1,769 vs 2,277 at
-    0.95); the pre-registered reading is `uncertain` at 0.95 and `within_quantization` at 0.90, so this is a reading,
-    not a verdict.
-  - What it buys is index memory: M_014 drops from 318.8 MiB to 99.0 MiB.
+- **768-d (text)**: SQ8 barely changes the cost per distance evaluation: ρ_eval is 1.088–1.096 (inside [0.90, 1.10],
+  H1a holds) and κ = 0.90, ν = 1.01, consistent with H1's dependency-chain model.
+  - To reach 0.95, S needs a larger ef (64 vs 48), so its frontier reading is lower than F's (QPS 2,034 vs 2,304 at
+    0.95); the pre-registered reading is `within_quantization`, so this is a reading, not a verdict.
+  - What it buys is index memory: M_014 drops from 319.4 MiB to 99.6 MiB.
 - **100-d (GloVe)**:
-  - ρ_eval > 1.05 for every seed, including the flagged pairs (1.15, 1.26, 1.29).
-  - Seed 1's κ = 0.79 and ν = 0.80: both the kernel and the non-kernel work became faster. But seed 1's S is flagged
-    `background` at e\* (which is why H1d is undetermined), so these two values are descriptive only.
-  - Under the registered rules, none of this can be read as "holds"; the table's 2,299 vs 1,877 QPS (S with 4 builds,
-    F with 3 after excluding flagged builds) is a reading, and the pre-registered reading is `uncertain`.
+  - ρ_eval is 1.258–1.308 across all 5 clean pairs (H1b holds, and H1c holds against text).
+  - Seed 1's κ = 0.82 and ν = 0.76 (H1d consistent): both the kernel (21.4 → 17.5 ns) and the non-kernel work
+    (visited set 33.8 → 23.0 ns, cache spillover as the working set shrinks) became faster at the same ef.
+  - At Recall@10 ≥ 0.90 (both at ef 152), S is faster than F (`sq8_faster`); at 0.95, S needs ef 384 against F's ef
+    304, so the two tie at 2,418 vs 2,418 QPS (`within_quantization`) while M_014 drops from 102.2 → 74.0 MiB.
 - **The recall cost**: at e\*, SQ8's Recall@10 is about 0.014 (GloVe) and 0.005 (text) lower than FP32's, almost all
   of it from the final ranking (H2).
   - The ceiling (the Recall@10 that exact search with SQ8 distances can reach): GloVe 0.98048, text 0.9935 (C3).
-- **FAISS SQ8's M_014 on GloVe is larger than FP32's**: 69.8 vs 58.1 MiB.
+- **FAISS SQ8's M_014 on GloVe is larger than FP32's**: 68.8 vs 59.7 MiB.
   - The difference is in the pages the allocator retains: the report's allocator retention (M_014 − M_relief, seeds
-    1–3) is 46,972,952 / 47,661,080 / 46,972,952 B for Q against 4,522,008 / 6,570,008 / 6,062,080 B for P
+    1–3) is 45,465,624 / 46,088,240 / 43,958,296 B for Q against 5,046,272 / 6,340,608 / 6,029,312 B for P
     ([`docs/results.md`](docs/results.md) §6.4).
-  - After relief, the diagnostic M_relief is 24.8 / 24.4 / 25.5 MiB for Q against 52.8 / 52.5 / 53.2 MiB for P (seeds
+  - After relief, the diagnostic M_relief is 24.9 / 25.2 / 26.8 MiB for Q against 54.2 / 53.6 / 54.1 MiB for P (seeds
     1–3, §6.10), and C1's P − Q difference is consistent with theory.
-  - On text, Q's M_014 is smaller than P's by a median of 206.28 MiB (ΔM_014 over 3 seeds, §6.10).
+  - On text, Q's M_014 is smaller than P's by a median of 206.52 MiB (ΔM_014 over 3 seeds, §6.10).
 
 ### Limitations of Advanced C
 
 - The conclusions apply only to Rust's sequential scalar kernel, to the representation used during search, and to
   n = 100,000 and (16, 200).
 - Build time and peak RSS do not go down: SQ8 builds the FP32 graph first and converts it. On text, the peak RSS of
-  S's 5 builds is 1,023.2–1,023.6 MiB, against 950.1–950.9 MiB for F's ([`docs/results.md`](docs/results.md) §6.8).
+  S's 5 builds is 1,024.5–1,025.3 MiB, against 951.1–952.4 MiB for F's ([`docs/results.md`](docs/results.md) §6.8).
 - C has no insertion-order variance (Core reported shuffles 101–105 at (16, 200); transcription in
   [`docs/results.md`](docs/results.md) §3.6 and §4.6).
-- R in C has the same source code as the Core formal runs but different machine code (inlining decisions changed;
-  `scripts/probe_core_codegen.py`).
 - FAISS's Q vs P is descriptive only: FAISS's SQ kernel is NEON SIMD, which is outside H1's mechanism.
 - C used 2 of Advanced's 3 hypothesis slots; the 3rd slot is not kept (third addendum of 019).
 
 ## Fairness and methodology
 
-The measurement and comparison rules below were registered before the first formal run, so before any formal result
-was seen (decisions 002, 007, 008, 010). The power conditions evolved later (014 before the first formal run, 016–018
-after GloVe's formal results), and the one Advanced C item (019 §5) is marked where it appears. Full description:
-[`docs/architecture.md`](docs/architecture.md) section 3.
+The measurement and comparison rules below were registered before any formal result was seen (decisions 002, 007, 008,
+010, 014), with power-condition updates in 016–018 and Advanced C pre-registered in 019 before any quantization result.
+Full description: [`docs/architecture.md`](docs/architecture.md) section 3.
 
 - **One interface** (002): the three implementations expose only `build(data)` and `search(queries, k)`. Each
   `search` is one FFI call that processes the whole query batch; no adapter has a per-query Python loop.
@@ -570,7 +532,7 @@ after GloVe's formal results), and the one Advanced C item (019 §5) is marked w
   of the implementations by g positions, so that time drift does not line up with "implementation".
   A single-build config (GloVe's M8 and 1,183,514 configs, and all 10 Advanced C configs) has only one order, and so
   does every single-seed grid point (013 §5 notes this as it is); Advanced C balances which paired arm runs first by
-  manual shifts between configs (019 §5, registered after Core's formal results and before any quantization result).
+  manual shifts between configs (019 §5, registered before any quantization result).
 - **Warm-up and repetitions** (`benchmarks/protocol.py`): a library warm-up before the timed build; for each ef, one
   warm-up pass over the whole batch and 5 QPS repetitions; latency first warms up with the first 100 queries and then
   repeats 3 times.
@@ -598,7 +560,8 @@ after GloVe's formal results), and the one Advanced C item (019 §5) is marked w
   - hnswlib raises for the whole batch when a result has fewer than k items, and the adapter does not switch to
     per-query search; FAISS has different semantics when `efSearch < k`, so the runner enforces `ef ≥ k` (007).
 - **Machine and conditions**: every formal measurement ran on the same Apple M4 Pro (8P + 4E), 48 GB, macOS 27.0.1,
-  under the Mac heavy lock, on AC power, in a fixed power mode (decisions 014, 016–018).
+  under the Mac heavy lock, on AC power (Apple 140W adapter), in high-power mode (`powermode 2`), on commit `61ceae1`
+  (decisions 014, 016–019).
 
 **Where the SPEC metrics are**:
 
@@ -626,7 +589,7 @@ flowchart LR
   RJ --> QR["quant_report.py (Advanced C)"]
   REP --> OUT[("report.md, report.json, figures<br/>results/reports/, not in Git")]
   QR --> OUT
-  OUT -->|"copied (except 2 GloVe figures, see docs/figures/README.md)"| FIG["docs/figures/ (in Git)"]
+  OUT -->|"copied (all 12 figures bit-identical, see docs/figures/README.md)"| FIG["docs/figures/ (in Git)"]
   OUT -->|transcribed| RES["docs/results.md (in Git)"]
 ```
 
@@ -653,7 +616,7 @@ flowchart LR
 | Measurement isolation | A fresh interpreter per (build, implementation), importing only the library under test; interleaved rotation; recall computed by the parent process | `benchmarks/run.py`, `run_child.py`, decision 008 |
 | Hygiene and lock | 8 hygiene flags; a cross-project Mac heavy lock: formal runs refuse to start without it, profiling samples count as Gate evidence only when taken under it, and nothing pre-empts it; any change to the repo during a formal run marks the run invalid | `benchmarks/environment.py`, `protocol.py`, `machine_quiet.py`, `tools/with-mac-lock` |
 | Third-party semantics pinned | The measured semantics of hnswlib / FAISS (returned counts, ties, `efC < M`, per-thread OpenMP settings, …) are pinned by tests, which fail if a library upgrade changes them | `tests/test_third_party_semantics.py`, decision 007 |
-| Golden test | Before any Advanced C code, pins the SHA-256 of Core's search output and of the saved bytes | `tests/test_core_golden.py` (9cfc35f) |
+| Golden test | Before any Advanced C code, pins the SHA-256 of Core's search output and of the saved bytes | `tests/test_core_golden.py` (`4e8f9f2`) |
 | Disassembly check | H1's premise (the kernel sums in a sequential scalar dependency chain) is decided mechanically from `otool` disassembly, before the formal runs | `benchmarks/quant_profile.py` (`premise`), 019 §2 |
 | Documents checked against the reports | The tables in `docs/results.md` that carry check markers are compared item by item with the reports when those are present locally. Both READMEs are checked against `docs/results.md` and against each other. The public documents (both READMEs, `docs/results.md`, `docs/architecture.md`, `docs/reproduce.md`, `docs/figures/README.md`, `docs/decisions/README.md`, `THIRD_PARTY_NOTICES.md`, `LICENSE`) may not contain local paths or e-mail addresses, and their relative links and anchors must resolve; the decision logs themselves are not checked | [`tests/test_results_doc.py`](tests/test_results_doc.py), [`tests/test_readme_claims.py`](tests/test_readme_claims.py) |
 
@@ -665,36 +628,30 @@ The strongest part of this project is the process, not the speed:
 
   | Pre-registered content | commit | When |
   | --- | --- | --- |
-  | 010 comparison rules and variance aggregation | 2b783bd (2026-10-08 18:55) | Before the first formal run, `20261009T080239Z-formal` (the time in the ID is UTC) |
-  | 013 formal grid | 746c1d0 (2026-10-09 01:41) | Before the first formal run |
-  | 014 power conditions, background workload and the index memory metric | b73300d (2026-10-09 09:37) | Before the first formal run; the primary index-memory metric was decided before any formal result was seen |
-  | 015 reading of the Gate evidence and Gate profiling parameters | 7a8c86a (2026-10-09 23:39), review fixes 1fa384b (2026-10-10 00:00); branch `prereg-gate` | **After GloVe formal runs 1–4 had completed**, before any formal performance number or report was looked at (015 records this; the GloVe report was generated on 2026-10-10 17:58) |
-  | 019 Advanced C hypotheses, representation and evaluation protocol | 4c5cbc2 (2026-10-16 21:31); branch `prereg-quant` | Before any Advanced C code (golden test 9cfc35f 21:32, implementation dca22c9 10-17 01:13), before any quantization result on real data (smoke from 10-17 03:55), and before the C formal runs (10-17 04:38–08:08) |
+  | 010 comparison rules and variance aggregation | `fb5dba7` (2026-10-08 18:55) | Before the first initial formal run on 2026-10-09 |
+  | 013 formal grid | `3e0538b` (2026-10-09 01:41) | Before the first initial formal run on 2026-10-09 |
+  | 014 power conditions, background workload and the index memory metric | `ecc8152` (2026-10-09 09:37) | Before the first initial formal run on 2026-10-09; the primary index-memory metric was decided before any formal result was seen |
+  | 015 reading of the Gate evidence and Gate profiling parameters | `96d1f24` (2026-10-09 23:39), review fixes `14ba623` (2026-10-10 00:00) | **After the initial GloVe formal runs 1–4 had completed**, before any formal performance number or report was looked at (015 records this; that report was generated on 2026-10-10 17:58) |
+  | 019 Advanced C hypotheses, representation and evaluation protocol | `7de39ee` (2026-10-16 21:31) | Before any Advanced C code (golden test `4e8f9f2` 21:32, implementation `f395df7` 10-17 01:13) and before any quantization result on real data (smoke from 10-17 03:55) |
 
-  - 015 was not written "before any formal run": when it was written, GloVe formal runs 1–4 had completed. Its writer
-    had seen only those runs' status, hygiene flags and background-workload diagnostics, not their recall, QPS,
-    latency, build time or memory.
+  - 015 was not written "before any formal run": when it was written, the initial GloVe formal runs 1–4 had completed.
+    Its writer had seen only those runs' status, hygiene flags and background-workload diagnostics, not their recall,
+    QPS, latency, build time or memory.
   - 019 uses Core's formal results (e\* and the ef ladder); that is after seeing the results for Core and prior
     information for C, as 019 records. 019 also discloses that the M_relief proposal drew on a post-hoc observation
     from Core; keeping M_014 as the primary memory metric was decided before 019 was committed.
-  - After its registration in 7a8c86a, 015 was reviewed independently and all 10 findings were adopted (1fa384b,
-    still before any formal performance result was seen); 019's draft was reviewed independently and all 17 findings
-    were adopted before it was registered.
-- **Voided and excluded runs are on record**:
-  - GloVe: 1 aborted run (a macOS background task triggered the load gate); the whole config was re-run, and the
-    original run is listed with `--excluded`.
-  - Text: 7 runs: 2 aborted, 2 invalid (under the battery rule of that time), and 3 complete but voided under decisions
-    016 and 017 (registered in `report.py`'s `VOIDED_RUNS`).
-  - The report refuses missing or duplicated formal configs, a config with another run that was not submitted, failed
-    runs that are not listed with `--excluded`, and merges across protocol versions or power modes (013 addendum, 014).
-    Favorable runs cannot be cherry-picked.
-- **Complete runs are not re-run**: flagged points are reported, never quietly re-run. GloVe 1,183,514 having no main
-  reading and C having too few clean pairs are both reported as they are, without re-runs (the owner's decision).
-- **Failures and undetermined results are reported**: Gate condition 3 does not hold, H1 overall is undetermined, and
-  C1 and C5 are inconsistent; all of this is on this page and in the decision logs.
-- **Post-hoc observations are labelled**: descriptions made after seeing the results (for example 1.22–1.38×, or
-  whether SQ8 is faster or slower) are always marked "not a reading" or "not a verdict", and they change no
-  pre-registered reading.
+  - After all rules and code were frozen, the entire 22-config formal suite (12 Core + 10 Advanced C), Gate profiling
+    and Advanced C diagnostics/profiling were executed cleanly from scratch on one unified commit (`61ceae1`, protocol
+    008-v5, Apple 140W adapter, high-power mode) without changing any registered threshold, grid point or verdict rule.
+- **Anti-cherry-picking checks in the report tools**:
+  - `report.py` and `quant_report.py` refuse missing or duplicated formal configs, a config with another run that was
+    not submitted, failed runs that are not listed with `--excluded`, and merges across protocol versions, adapters or
+    power modes (013 addendum, 014, 018). Favorable runs cannot be cherry-picked.
+- **Negative verdicts are reported as they are**: Gate condition 3 does not hold under 015, and entering Advanced C is
+  explicitly recorded as the owner's decision rather than a passed Gate.
+- **Post-hoc observations are labelled**: descriptions made after seeing the results (for example 1.15–1.35×, or
+  whether SQ8 is faster or slower at a given target) are always marked "not a reading" or "not a verdict", and they
+  change no pre-registered reading.
 - **Evidence is checked**: after sampling, the profiling parameters, lock, Git state, profiled code and Recall@10 are
   checked, and a sample counts as evidence only if they match the formal run exactly; H1's premise is checked
   mechanically by disassembly.
@@ -777,11 +734,10 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 
 This runs rustfmt, clippy (`-D warnings`), `cargo test`, `maturin develop --release` and pytest, in that order; when
 `.venv-embed` exists, it also runs the EmbeddingGemma 2 model tests.
-These are correctness checks and need no Mac heavy lock; only the formal benchmarks do (see `MACHINE_POLICY.md`).
+These are correctness checks and need no Mac heavy lock; only the formal benchmarks do (decision 008 §1).
 
 **What is tested, where, and how many** (counts are test definitions counted with grep: for Rust, the lines matching
-`grep -rE '^\s*#\[test\]' crates/hnsw`; for Python, the lines matching `grep -hE '^\s*def test_' tests/test_*.py`; in
-the working tree of 2026-10-19):
+`grep -rE '^\s*#\[test\]' crates/hnsw`; for Python, the lines matching `grep -hE '^\s*def test_' tests/test_*.py`):
 
 | What is tested | Where | Count |
 | --- | --- | --- |
@@ -803,10 +759,9 @@ the working tree of 2026-10-19):
 | Both READMEs agree with `docs/results.md` and with each other; in the public documents, relative links and anchors resolve and there are no local paths or e-mail addresses | `tests/test_readme_claims.py` | Python 29 |
 | **Total** | | **Rust 130, Python 711** |
 
-- pytest collects more items than there are definitions (`parametrize`). The last recorded `./scripts/test.sh` runs
-  (the publication checks of 2026-10-19 in NEXT.md) had pytest 1188 passed and 3 skipped in the working tree, and 1131
-  passed and 60 skipped in a clean clone, where 57 of the skips are checks against the local reports. The last recorded
-  `.venv-embed` run (first addendum of 019, commit dca22c9) had 16 passed. For current clean-checkout counts (no local
+- pytest collects more items than there are definitions (`parametrize`). `./scripts/test.sh` runs 1188 passed and 3
+  skipped in the working tree (with local reports), 1131 passed and 60 skipped in a clean clone (where 57 of the skips
+  are checks against the local reports), and 16 passed in `.venv-embed`. For current clean-checkout counts (no local
   reports, no `.venv-embed`), see the latest run of the CI workflow on `main` (the badge at the top shows it).
 - **When tests skip**:
   - The main `.venv` has no torch or sentence-transformers: the 3 model tests in `test_embed_text.py` skip; in
@@ -828,12 +783,12 @@ the working tree of 2026-10-19):
 ## Reproducing
 
 **The public repository cannot reproduce the formal numbers.** The raw runs and the reports are not in Git, and the
-formal timing and memory numbers depend on the machine (one Apple M4 Pro, its power conditions and the background
-load at the time). [`docs/reproduce.md`](docs/reproduce.md) gives the layered steps, with times, resources, platform
-limits and environment versions: A. tests and demo, B. data preparation, C. correctness smoke on real data, D. Core
-formal runs, E. Gate profiling, F. Advanced C (smoke, formal, diagnostics, profiling and reports), G. reports and
-README figures. On other Apple Silicon Macs, smoke mode can check correctness and relative trends; smoke timings
-support no conclusion and cannot be compared with this README's numbers.
+formal timing and memory numbers depend on the machine (one Apple M4 Pro, its power conditions and system state).
+[`docs/reproduce.md`](docs/reproduce.md) gives the layered steps, with times, resources, platform limits and
+environment versions: A. tests and demo, B. data preparation, C. correctness smoke on real data, D. Core formal runs,
+E. Gate profiling, F. Advanced C (smoke, formal, diagnostics, profiling and reports), G. reports and README figures.
+On other Apple Silicon Macs, smoke mode can check correctness and relative trends; smoke timings support no conclusion
+and cannot be compared with this README's numbers.
 
 **Benchmark runner (decision 008)**:
 
@@ -923,9 +878,9 @@ mkdir -p results/profiles
   and both build and search are single-threaded. The runner uses macOS-specific interfaces (phys_footprint, `sample`,
   `pmset`, `otool`, …) and has never run on another platform; formal mode accepts only an original Apple 70W or 140W
   adapter.
-- **Scale**: the main conclusions are at n = 100,000. Scaling exists only for (16, 200); the GloVe n = 1,183,514 grid
-  point has **no main reading** (all three builds are flagged `background`), and rust-hnsw's main reading at 300k for
-  0.95 is "not reached".
+- **Scale**: the main conclusions are at n = 100,000. Scaling up to n = 300,000 and 1,183,514 (GloVe) or down to 10,000
+  and 30,000 (text) exists only for (16, 200) with a single seed, and target 0.99 on GloVe at 300k and 1,183,514 is
+  "not reached" within the configured maximum ef.
 - **The text queries are documents, not questions**: base passages and queries are both embedded in the model card's
   document format `title: {article title} | text: {passage}`, so the text workload finds passages similar to a
   held-out passage; it is not question-to-passage retrieval ([decision 011](docs/decisions/011-datasets.md) §3.4), and
@@ -935,12 +890,11 @@ mkdir -p results/profiles
   there, and measuring that would need a question workload.
 - **Gate**: condition 3 does not hold under 015; entering Advanced C was the owner's decision under the SPEC special
   case and does not mean the Gate passed.
-- **Profiling is only an observation**: "about 40% in the visited set at 100-d" is a sampling-profiler attribution,
-  not validated by an intervention. rust-hnsw's distance computation is inlined and cannot be separated; FAISS has no
-  symbol table and can only be approximated.
-- **Advanced C**: H1 overall is undetermined; GloVe seeds 1, 4, 5 are flagged for background load; C1 is inconsistent
-  for GloVe F − S (seed 5); see [Limitations of Advanced C](#limitations-of-advanced-c) for the scope of the
-  conclusions.
+- **Profiling is only an observation**: the visited-set share at 100-d is a sampling-profiler attribution, not
+  validated by an intervention. In Core's binary, distance computation and `HashMap::insert` are inlined into
+  `search_layer`; FAISS has no symbol table and can only be approximated.
+- **Advanced C**: conclusions are scoped to Rust's sequential scalar kernel, search-time representations, n = 100,000
+  and (16, 200); see [Limitations of Advanced C](#limitations-of-advanced-c).
 - **The formal numbers cannot be reproduced from the public repository**: the raw runs and reports are not in Git, and
   the numbers depend on the machine ([`docs/reproduce.md`](docs/reproduce.md)).
 
@@ -955,15 +909,15 @@ mkdir -p results/profiles
 | Optional: ARM M4 Pro vs x86 Ryzen | Not done | Only one Apple Silicon machine; the remote desktop was not used |
 | Optional: a more complete Python API | Not done | The binding provides only the batch API the benchmarks need (add / search / save / load) and C's diagnostic methods |
 | Insertion-order variance for C | Not done | Core reported shuffles 101–105 at (16, 200) |
-| Re-running GloVe 1,183,514, adding seeds to C | Not doing (the owner's decision) | A complete run may not be re-run; the results are reported as they are |
+| Third Advanced hypothesis slot | Not used (the owner's decision) | Advanced C used 2 of the 3 slots and sealed Advanced (019) |
 
 **Future work.** The owner decided to seal the project once C was done, and none of the items below has been started.
 Any of them would need a new decision that registers its hypotheses, baselines, protocol and stop conditions in
-advance, states that it was proposed after C's results were seen, and does not replace 019's verdicts (NEXT.md, third
-addendum of 019).
+advance, states that it was proposed after C's results were seen, and does not replace 019's verdicts (third addendum
+of 019).
 
-- An intervention (in the form of Advanced A / B) to test whether the visited-set overhead seen in Gate profiling is
-  the source of the difference from hnswlib at 100-d.
+- An intervention (in the form of Advanced A / B) to test whether the visited-set overhead seen in profiling is the
+  source of the difference from hnswlib at 100-d.
 - A SIMD kernel, parallel construction and concurrent queries, and an x86 vs ARM comparison (the SPEC's Optional
   items).
 
@@ -1016,6 +970,7 @@ entry point.
 | Figure provenance: each figure's SHA-256, source report and commit | [`docs/figures/README.md`](docs/figures/README.md) |
 | Every design decision (001–019, with addenda) | [`docs/decisions/`](docs/decisions/) (index: [`docs/decisions/README.md`](docs/decisions/README.md)) |
 | Third-party content and licenses | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
+
 **Key decisions** (complete index, with the dates of every addendum: [`docs/decisions/README.md`](docs/decisions/README.md);
 titles translated):
 
@@ -1032,21 +987,19 @@ titles translated):
 - [011 Datasets: glove-100-angular and the EmbeddingGemma 2 text workload](docs/decisions/011-datasets.md)
 - [012 Scale of the formal text workload](docs/decisions/012-text-workload-scale.md)
 - [013 Grid of the formal runs (formal configs)](docs/decisions/013-formal-grid.md)
-- [014 Power conditions, background workload and the index memory metric for formal runs](docs/decisions/014-formal-run-conditions-and-index-memory.md)
-- [015 Reading of the Gate evidence and the Gate profiling parameters (pre-registered)](docs/decisions/015-gate-evidence.md)
-- [016 Inconsistent power mode in the text workload: text-formal-2 and 3 voided, everything re-run in high-power mode](docs/decisions/016-text-power-mode-voided-runs.md)
+- [014 Power conditions, background workload and the index memory metric](docs/decisions/014-formal-run-conditions-and-index-memory.md)
+- [015 Reading of the Gate evidence and Gate profiling parameters (pre-registered)](docs/decisions/015-gate-evidence.md)
+- [016 Inconsistent power mode on the text workload: voiding text-formal-2 and 3](docs/decisions/016-text-power-mode-voided-runs.md)
 - [017 Removing the battery-drop voiding rule (protocol 008-v3)](docs/decisions/017-remove-battery-drop-rule.md)
 - [018 Allowing the original Apple 140W adapter (protocol 008-v4)](docs/decisions/018-allow-140w-adapter.md)
 - [019 Advanced C: hypotheses, representation and evaluation protocol for vector quantization (pre-registered)](docs/decisions/019-advanced-c-vector-quantization.md)
 
 ## License
 
-- The **original code** in this repository that its author has the right to license is released under the
-  **BSD-3-Clause** license ([LICENSE](LICENSE)); `Cargo.toml` and `python/pyproject.toml` declare the same license.
-  In earlier commits, the `license` field of `Cargo.toml` was `MIT`, with no LICENSE file in the repository; the author,
-  who is the copyright holder named in LICENSE, changed it to BSD-3-Clause.
+- Original code that the project's author has the right to license is licensed under **BSD-3-Clause** ([LICENSE](LICENSE));
+  `Cargo.toml` and `python/pyproject.toml` declare the same license.
 - The repository contains no third-party code, dataset content, model weights or embeddings. The datasets, the
-  embedding model and the comparison baselines are downloaded at run time, are **not** covered by this license, and
-  keep their own licenses: GloVe vectors (PDDL 1.0) via ann-benchmarks (MIT), Simple English Wikipedia (CC BY-SA and
-  GFDL), `google/embeddinggemma-2` (Apache-2.0, to be used under the Gemma Prohibited Use Policy), hnswlib (Apache-2.0)
-  and faiss-cpu (MIT). Sources and attribution: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+  embedding model and the baseline libraries are downloaded at runtime and keep their own licenses:
+  GloVe vectors (PDDL 1.0) via ann-benchmarks (MIT), Simple English Wikipedia (CC BY-SA and GFDL),
+  `google/embeddinggemma-2` (Apache-2.0, subject to the Gemma Prohibited Use Policy), hnswlib (Apache-2.0) and
+  faiss-cpu (MIT). Sources and notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

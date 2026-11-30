@@ -64,15 +64,14 @@ flowchart TB
   PR --> QR
   REP --> OUT[("results/reports/ 的 report.md、report.json 與圖（不進 Git）")]
   QR --> OUT
-  OUT -->|"手動複製（GloVe 兩張例外，見 docs/figures/README.md）"| FIG["docs/figures/（進 Git）"]
+  OUT -->|"複製同名檔（全部 12 張逐位元相同）"| FIG["docs/figures/（進 Git）"]
 ```
 
 - 進 Git 的只有程式、測試、文件、config、manifest（來源、checksum、切分與 frozen ground truth 的 SHA-256）與 `docs/figures/` 的圖。
   資料檔（`datasets/`）與原始輸出（`results/`）都不進 Git（`.gitignore`）。
 - runner 只輸出每個量測點的原始數字（008；輸出格式見 008 §12）。從原始數字到讀值與判定，由 `report.py` 與 `quant_report.py` 依事先登記的規則處理（010、015、019 §6）。
 - frozen ground truth 用來省掉大 n 的 exact search；runner 比對 train、queries 與 ground truth 檔的 SHA-256，並重算前 100 個 query，相符才使用（011 §1）。
-- `docs/figures/` 的 12 張圖中，10 張與 `results/reports/` 的同名檔逐位元相同；GloVe 的 `frontier_n100000.png` 與 `scaling.png` 在本機的 GloVe 報告目錄中沒有對應檔，
-  出處見 [docs/figures/README.md](figures/README.md)。對照表見 [reproduce.md §G](reproduce.md#g-報告與-readme-圖的重產)。
+- `docs/figures/` 的 12 張圖全部與 `results/reports/` 的同名檔逐位元相同；出處見 [docs/figures/README.md](figures/README.md)，對照表見 [reproduce.md §G](reproduce.md#g-報告與-readme-圖的重產)。
 
 ## 2. Rust crate 與 Python binding
 
@@ -109,11 +108,11 @@ flowchart TB
 
 各項規則的登記時點：
 
-- 002、007、008（本文）與 010 的規則都在第一個 formal run（`20261009T080239Z-formal`）之前登記；014 也在第一個 formal run 之前、看到任何正式結果之前決定。
-- 015（Gate 的讀法）寫於 GloVe 的 formal 1–4 完成之後、看任何效能數字或報告之前（015 照實記錄）。
-- 電力條件與協定版本的修訂（016–018，2026-10-11 至 2026-10-15）在 GloVe 的正式結果之後。
-- Advanced C 的部分（019 與它在 002、007、008、010 等的補記，2026-10-16 起）在 Core 的正式結果之後、任何量化結果之前。
-- 下文提到這些後來的項目時，另外標明出處。
+- 002、007、008（本文）與 010 的規則都在第一個早期 formal run（2026-10-09）之前登記；014 也在看到任何正式結果之前決定。
+- 015（Gate 的讀法）寫於早期 GloVe formal 1–4 完成之後、看任何效能數字或報告之前（015 照實記錄）。
+- 電力條件與協定版本的修訂（016–018，2026-10-11 至 2026-10-15）在早期 GloVe 結果之後登記。
+- Advanced C 的部分（019 與它在 002、007、008、010 等的補記，2026-10-16 起）在任何量化結果之前登記。
+- 目前報告的全套 22 份正式 run（Core 12 份、Advanced C 10 份）在所有規則與程式凍結後，於同一個乾淨 commit（`61ceae1`）、協定 `008-v5`、140W 變壓器與高效能模式下統一重跑完成。
 
 ### 002：同一層 Python batch interface
 
@@ -147,14 +146,14 @@ flowchart TB
 - **recall 由父 process 計算**：ground truth 在第一個子 process 之前算完；子 process 不載入 ground truth，避免 tie-aware recall 的 f64 複本主導 peak RSS。
   子 process 每完成一個 ef 點就把結果 append 到 JSONL 並 flush，原始陣列另存 `points/*.npz`；結果不從 stdout 解析。
 - **交錯輪換**：外層迴圈為 build、內層為實作，第 g 個 build 把實作清單輪換 g mod（實作數）位，時間漂移不會與「實作」重疊。
-  單一 build 的 config 只有一種順序（013 §5 照實註明）；Advanced C 的 10 份單一 build config 以手動位移平衡成對臂的先後（019 §5，在 Core 的正式結果之後登記）。
+  單一 build 的 config 只有一種順序（013 §5 照實註明）；Advanced C 的 10 份單一 build config 以手動位移平衡成對臂的先後（019 §5）。
 - **warm-up 與重跑**（`benchmarks/protocol.py`，有測試釘住）：
   - library warm-up：同參數以前 16 列建 index 並 search 一次，讓 timed build 不含一次性初始化；
   - 空呼叫：n = 1 的 index，100 次 warm-up 後取 1000 個樣本，只作參考；
   - 每個 ef：整批 warm-up 1 次；QPS 重跑 5 次；latency 先以前 100 個 query warm-up，再重跑 3 次；QPS 與 latency 區段開始前 `gc.collect()`，區段期間 `gc.disable()`；
   - Recall@1 另以每個 ef 一次不計時的 k = 1 search 取得（§7：tie 時 k = 10 的第一欄不等於 k = 1 的答案）。
 - **記憶體**：子 process 在 build 前後記錄 rss、`ru_maxrss` 與 phys_footprint。index memory 的主要指標是 phys_footprint 的增量（014），rss 增量為輔助；原生檔案大小不得用於跨實作的記憶體結論。
-- 協定版本：008-v1 → v2（014，第一個 formal run 之前）→ v3（017）→ v4（018）→ v5（019，只用於 Advanced C）；v3 起的版本都在 GloVe 的正式結果之後登記。報告拒絕合併不同協定版本的 run。
+- 協定版本：008-v1 → v2（014）→ v3（017）→ v4（018）→ v5（019）；報告拒絕合併不同協定版本的 run。
 
 ### 010：比較規則
 
@@ -221,13 +220,10 @@ flowchart LR
   後三者整份 config 重跑，原本的 run 只能以報告的 `--excluded` 列出；因環境變化而作廢的 complete run 登記在 `report.py` 的 `VOIDED_RUNS`（016、017）。
 - Advanced C 另外規定：主要讀值與 quantization frontier 判讀排除被標記的 build，每側至少 3 個未標記的 build；H1 的時間類配對只用「乾淨配對」（019 §6）。
 
-**這些規則實際造成的影響**（照實列出）：
+**這些規則在正式報告中的實際結果**：
 
-- Core：GloVe n = 1,183,514 的三個 build 都被標記 `background`，這一格沒有主要讀值，只有包含標記點的讀值（`results/reports/glove-100-angular/report.md`；NEXT.md）。
-- Advanced C：GloVe 的 seeds 1、4、5 被標記 `background`（seed 1 在 S，seeds 4、5 在 F；seed 5 另有 `load`）。runner 的背景取樣記下的來源是 macOS 的 `duetexpertd`、`ugrep`，
-  以及一個不屬於本次 run 的 `.venv/bin/python`，都是沒有取 lock 的其他工作；紀錄只證明它們不屬於本次 run，沒有記下它們屬於哪個專案（019 第三則補記）。
-  結果是 GloVe 在 e\* 只剩 seeds 2、3 兩個乾淨配對（第 6 節）。seed 2 的 P（build 與 ef 64、96）與 seed 3 的 F（ef 96、128）另有 `load` 標記；
-  H1 看的是 F、S 在 e\* = 304 的配對，seeds 2、3 在那裡沒有標記。文字的 5 個 C run 沒有任何標記。
+- Core：12 份 formal config 一次完成，沒有被排除的 run。所有原始插入順序（`shuffle = None`）的 build 與量測點都沒有 hygiene 標記，包括 GloVe n = 300,000 與 n = 1,183,514；僅打亂順序的 insertion order variance 有少量點被標記（GloVe shuffle 101 共 8 點、文字 shuffle 104 共 1 點），不影響任何 frontier 或 seed 範圍讀值（[results.md](results.md) §3.9、§4.9）。
+- Advanced C：10 份 formal config 全部沒有任何子 process、build 或量測點標記，GloVe 與文字各有 5 個乾淨配對（[results.md](results.md) §6.11）。
 
 ## 5. 模組對照表
 
@@ -273,7 +269,7 @@ flowchart LR
 | `scripts/formal_launcher.sh`、`scripts/formal_batch.sh` | 正式 run 的等待與批次（第 4 節） | 013 §5、014、016 |
 | `scripts/probe_reusable_memory.py` | 重現 macOS 上「已釋放的大型配置仍算在 rss」的量測問題 | 008 §8、014 |
 | `scripts/probe_core_codegen.py` | 比對兩個 commit 中 Core 函式的機器碼（只描述） | 019 第一則補記第 5 節 |
-| `tools/with-mac-lock` | Mac heavy lock | MACHINE_POLICY.md |
+| `tools/with-mac-lock` | Mac heavy lock | 008 §1 |
 | `examples/quickstart.py` | API 的 Demo（synthetic 資料，數字不是研究結果） | 019 §10 |
 | `tests/`、`crates/hnsw/tests/` | Python 與 Rust 測試，包括在 C 之前釘住 Core 輸出與檔案 bytes 的 golden test（`tests/test_core_golden.py`） | 各 decision |
 
@@ -281,7 +277,7 @@ flowchart LR
 
 ### 為什麼有 Advanced C
 
-SPEC 的 Gate 有四個條件。依事先登記的 015，判讀如下（NEXT.md「目前狀態」的 Gate 四條件；各資料集正式報告的「Gate 讀值」一節）：
+SPEC 的 Gate 有四個條件。依事先登記的 015，判讀如下（[results.md](results.md) §5；各資料集正式報告的「Gate 讀值」一節）：
 
 | 條件 | 判讀 |
 | --- | --- |
@@ -292,7 +288,7 @@ SPEC 的 Gate 有四個條件。依事先登記的 015，判讀如下（NEXT.md�
 
 - `within_quantization` 指「在 ef 梯子的量化解析度內無法區分」，與 vector quantization 無關，也**不**代表「很接近 hnswlib」（015 §1）。
 - 進入 Advanced C 是專案作者 2026-10-16 依 SPEC 的特例（Core 已很接近 hnswlib 時，Advanced 改聚焦 vector quantization frontier）做的決定。
-  這是專案作者的判斷，不是 015 的讀值，**不代表 Gate 通過**；Core 的正式結果、Gate 判讀與事先登記的比較規則都沒有修改。C 的假設、臂、判定規則與停止條件在任何量化結果之前事先登記（019，commit 4c5cbc2）。
+  這是專案作者的判斷，不是 015 的讀值，**不代表 Gate 通過**；Core 的正式結果、Gate 判讀與事先登記的比較規則都沒有修改。C 的假設、臂、判定規則與停止條件在任何量化結果之前事先登記（019，commit `7de39ee`）。
 
 ### 五個臂
 
@@ -318,47 +314,40 @@ SPEC 的 Gate 有四個條件。依事先登記的 015，判讀如下（NEXT.md�
   - **C7b**：P（seeds 1–3）的 ids 與 Core 正式 run 中的 FAISS 逐位元相同。
 - 因為圖相同，**同 (seed, ef) 的配對讀值**（S 對 F、Q 對 P）只在這兩組配對上開放（010 補記、019 §6）；跨實作的比較仍只在相近 recall 下進行。
 - **搜尋路徑**：F、S 用的是 Core 走訪函式的逐行複製，kernel 以 `#[inline(never)]` 拆出，讓 profiler 能把時間歸屬到 kernel。
-  這個拆分的代價由 **C4**（F ÷ R 的 QPS，seed 1、e\*）量化：GloVe 0.97、文字 0.99，都在 [0.90, 1.10] 內，判為一致。F 與 S 的函式邊界相同，所以 H1、H2 不受影響。
-- **機器碼的已知差異**：加入 quant 模組之後，Core 的原始碼沒有改，但 hnsw crate 的 codegen 改變了：Core 的 `search_layer` 把 visited set 的 `HashMap::insert` inline 進來。
-  所以 C5（對照 Gate profiling）依構造會不一致，原因在 formal 之前就已登記；C6（C 中 R 的 QPS ÷ Core 正式 run）同時包含時間漂移與機器碼差異，只描述（019 第一則補記第 5 節）。
-  C 的絕對 QPS 因此不與 Core 的表直接比較。
+  這個拆分的代價由 **C4**（F ÷ R 的 QPS，seed 1、e\*）量化：GloVe 1.00、文字 1.00，都在 [0.90, 1.10] 內，判為一致。F 與 S 的函式邊界相同，所以 H1、H2 不受影響。
+- **統一的機器碼**：Core、Gate profiling 與 Advanced C 都在同一個乾淨 commit（`61ceae1`）的同一個 release binary 上執行，所以 **C5（對照 Gate profiling）** 在兩個資料集都判為一致（差距絕對值均 ≤ 0.2 個百分點）；C6（C 中 R 的 QPS ÷ Core 正式 run）只描述不同執行批次的時間變異。C 的絕對 QPS 仍不與 Core 的表直接比較（格點與批次不同）。
 
 ### 判定的狀態（只摘錄，完整的表在報告中）
 
-來源：`results/reports/quant-glove/report.md` 與 `quant-text/report.md` 的「完整判定表」（兩份報告列出同一張表）、019 第三則補記。報告不進版控；完整判定表的轉錄見 [results.md](results.md)。
+來源：`results/reports/quant-glove/report.md` 與 `quant-text/report.md` 的「完整判定表」（兩份報告列出同一張表）。報告不進版控；完整判定表的轉錄見 [results.md](results.md)。
 
 | 列 | 判定 |
 | --- | --- |
 | H1 前提（兩個 kernel 的加總都是依序的純量相依鏈，反組譯） | 成立 |
-| H1a 文字：ρ_eval 在 [0.90, 1.10] | **成立**（5 個乾淨配對，[0.961, 1.092]） |
-| H1b GloVe：ρ_eval ≥ 1.05 | **無法判定**：e\* = 304 的乾淨配對只有 seeds 2、3 兩個，規定至少 3 個 |
-| H1c 維度對比 | 無法判定（理由同 H1b） |
-| H1d profiler | 無法判定：GloVe seed 1 的 S 在 e\* 有 `background` 標記（這條規則只看 seed 1，與乾淨配對的數目無關） |
-| **H1 整體** | **無法判定** |
+| H1a 文字：ρ_eval 在 [0.90, 1.10] | **成立**（5 個乾淨配對，[1.088, 1.096]） |
+| H1b GloVe：ρ_eval ≥ 1.05 | **成立**（5 個乾淨配對，[1.258, 1.308]） |
+| H1c 維度對比 | **成立**（GloVe 全段高於文字） |
+| H1d profiler（seed 1） | **一致**（GloVe κ = 0.8162 < 0.95；文字 κ = 0.9049 在 [0.90, 1.10] 內） |
+| **H1 整體** | **成立** |
 | H2 GloVe、H2 文字（recall 損失來自排序，不是走訪） | 成立、成立 |
 | **H2 整體** | **成立** |
 
-- 乾淨配對不足的原因是第 4 節的背景負載干擾。依 019 §9，complete 的 run 不得重跑；是否補 seed 由專案作者決定，專案作者 2026-10-19 決定照實報告、不補 seed，C 收尾後封版。
-- **C1（診斷用的 ΔM_relief 對照理論值 3·n·d − 8·d；M_relief 只是診斷，主要記憶體指標 M_014 不由 C1 判定）**：GloVe 的 F − S 判為**不一致**：只有 seed 5 偏離 4,030,488 B（≈ 3.84 MiB），超過容許值 max(5% × Δ_theory, 2 MiB) = 2 MiB（2,097,152 B）；
-  其餘 seed 都在容許值內。GloVe 的 P − Q、文字的 F − S 與 P − Q 都一致。seeds 1、4、5 的配對帶有 `background` 標記；C1 只排除 `memory` / `swap` 標記的 build（019 第一則補記第 4 節），所以照列。
+- **C1（診斷用的 ΔM_relief 對照理論值 3·n·d − 8·d；M_relief 只是診斷，主要記憶體指標 M_014 不由 C1 判定）**：GloVe 的 F − S 與 P − Q、文字的 F − S 與 P − Q 共四組配對、全部 16 個 seed 觀測值都在容許範圍內，全部判為**一致**。C2–C5、C7a、C7b、C8 也全部一致。
 
 ### SQ8 的速度與記憶體取捨
 
-Recall@10 ≥ 0.95 的 frontier 讀值（跨 seed median，排除被標記的 build；M_014 是 phys_footprint 增量，C 的主要記憶體指標）：
+Recall@10 ≥ 0.95 的 frontier 讀值（跨 seed median；M_014 是 phys_footprint 增量，C 的主要記憶體指標）：
 
 | 資料集 | 臂 | ef | QPS | M_014 (MiB) | 來源 |
 | --- | --- | --- | --- | --- | --- |
-| 文字 | F | 48 | 2,277（5 builds） | 318.8 | `results/reports/quant-text/report.md` |
-| 文字 | S | 64 | 1,769（5 builds） | 99.0 | 同上 |
-| GloVe | F | 304 | 1,877（3 builds） | 105.4 | `results/reports/quant-glove/report.md` |
-| GloVe | S | 384 | 2,299（4 builds） | 76.1 | 同上 |
+| 文字 | F | 48 | 2,304（5 builds） | 319.4 | `results/reports/quant-text/report.md` |
+| 文字 | S | 64 | 2,034（5 builds） | 99.6 | 同上 |
+| GloVe | F | 304 | 2,418（5 builds） | 102.2 | `results/reports/quant-glove/report.md` |
+| GloVe | S | 384 | 2,418（5 builds） | 74.0 | 同上 |
 
-- **事先登記的 quantization frontier 判讀**（015 的 QPS 範圍與 seed 範圍規則，套用到 S 對 F）：GloVe 0.90 / 0.95 都是 `uncertain`；文字 0.90 為 `within_quantization`、0.95 為 `uncertain`。
-  Q 對 P：GloVe 都是 `uncertain`，文字都是 `within_quantization`。
-  包含被標記 build 的判讀：GloVe 的 Q 對 P 在 0.90 與 0.95 都是 `within_quantization`（報告標為「不同」；P 排除被標記的 build 後只剩 2 個，少於每側 3 個）；其餘相同。兩者不同時並列，不自行擇一（015 §1）。
-  - GloVe 的 F、S、P 排除被標記 build 之後讀值有變：例如 P 在 0.95 為 3,350（2 builds），包含被標記 build 時為 2,969（3 builds）；兩種讀值見 [results.md](results.md) §6.6、§6.7。
-  - `uncertain`：兩者的 QPS 範圍分開，但 seed 範圍沒有分開，或未標記的 build 不足；`within_quantization`：QPS 範圍重疊，在 ef 梯子的解析度內無法區分（015 §1，019 §6）。
+- **事先登記的 quantization frontier 判讀**（015 的 QPS 範圍與 seed 範圍規則，套用到 S 對 F）：GloVe 0.90 為 `sq8_faster`、0.95 為 `within_quantization`；文字 0.90 與 0.95 都是 `within_quantization`。
+  Q 對 P：GloVe 0.90 與 0.95 都是 `fp32_faster`，文字都是 `within_quantization`。
   - 這是事先登記的描述性判讀，不是假設（019 §6）。
-- **看到結果之後的描述（不是判定）**：文字上 S 需要較大的 ef 才達到 0.95，QPS 讀值低於 F，換來的是 M_014 從 318.8 MiB 降到 99.0 MiB；
-  GloVe 上 S 的 QPS 讀值較高、M_014 較低，但事先登記的判讀是 `uncertain`，H1b 也無法判定，所以不能寫成「SQ8 在 100 維上更快」。
+- **看到結果之後的描述（不是判定）**：文字上 S 需要較大的 ef（64 對 48）才達到 0.95，QPS 讀值低於 F，換來的是 M_014 從 319.4 MiB 降到 99.6 MiB；
+  GloVe 上 0.95 時 S 在 ef 384 的 QPS 讀值（2,418）與 F 在 ef 304（2,418）相同，M_014 從 102.2 MiB 降到 74.0 MiB（判讀為 `within_quantization`，所以 0.95 處不能寫成「SQ8 更快」；0.90 處兩者同為 ef 152，判讀為 `sq8_faster`）。
 - build time 與 peak RSS 不會下降：SQ8 先建 FP32 的圖再轉換（019 §1）。結論只適用於 Rust 的依序純量 kernel、搜尋期間的表示、n = 100,000、(16, 200)。

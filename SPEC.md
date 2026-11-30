@@ -175,9 +175,8 @@ README 要有：
 
 ```text
 rust-hnsw/
-├── CLAUDE.md
+├── README.md
 ├── SPEC.md
-├── NEXT.md
 ├── crates/
 │   └── hnsw/
 ├── python/

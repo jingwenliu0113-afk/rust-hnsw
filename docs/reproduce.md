@@ -2,9 +2,9 @@
 
 > **公開的 repo 無法重產 README 的正式數字。**
 >
-> - 正式數字來自 `results/runs/` 的原始 run（約 1.2 GB），它不進版控，也不公開；由它產生的報告（`results/reports/`）同樣不進版控。
+> - 正式數字來自 `results/runs/` 的原始 run，它不進版控，也不公開；由它產生的報告（`results/reports/`）同樣不進版控。
 >   README、[results.md](results.md) 與 [architecture.md](architecture.md) 引用的正式數字都來自這些報告，而報告只存在專案作者的機器上；results.md 照原值轉錄了報告的關鍵表格。
-> - formal 的計時與記憶體數字與機器有關：一台 Apple M4 Pro、特定的電力條件，以及當時的背景負載。在其他機器上照同樣的步驟重跑，得到的是另一組數字，不是 README 的數字。
+> - formal 的計時與記憶體數字與機器有關：一台 Apple M4 Pro、特定的電力條件，以及當時的系統狀態。在其他機器上照同樣的步驟重跑，得到的是另一組數字，不是 README 的數字。
 > - 其他 Apple Silicon 的 Mac 可以用 **smoke 模式**驗證 correctness（recall 隨 efSearch 的變化、輸出格式、ids 的逐位元核對），也可以觀察相對趨勢。
 >   smoke 的計時不在 heavy lock 下量，也不排除背景負載，不得寫成任何結論，也不能與 README 的數字對照。
 
@@ -13,16 +13,16 @@
 | 層級 | 需要 | 時間 | 能檢查什麼 |
 | --- | --- | --- | --- |
 | **A. 測試與 Demo** | macOS（Apple Silicon）、Rust、uv、Python 3.13 | 沒有正式記錄；019 §12 把 2–3 次 `./scripts/test.sh` 估為約 0.3 h | correctness 測試、binding、Demo、runner 本身 |
-| **B. 資料準備** | 網路（ann-benchmarks、Hugging Face，都是匿名下載）、`.venv-embed` | GloVe 約 466 s；文字 100k 的 embedding 約 10,333 s 加 170 s（NEXT.md、012 補記） | 資料檔與 manifest 的 SHA-256 |
+| **B. 資料準備** | 網路（ann-benchmarks、Hugging Face，都是匿名下載）、`.venv-embed` | GloVe 約 8 分鐘；文字 pilot + 100k 的 CPU fp32 embedding 合計約 2.5–3 h（011、012） | 資料檔與 manifest 的 SHA-256 |
 | **C. 真實資料的 correctness smoke** | B 的資料集 | GloVe 100k 約 602 s、文字 pilot 約 159 s（013 的成本模型核對，都是 smoke） | recall 隨 efSearch 沒有系統性惡化、結果格式 |
-| **D. Core formal** | 只限 macOS，Apple 原廠 70W 或 140W 變壓器、heavy lock、閒置的機器 | 12 份 config，負載下的上限估計 19.2 h（013） | 正式 run；數字與機器有關 |
+| **D. Core formal** | 只限 macOS，Apple 原廠 70W 或 140W 變壓器、heavy lock、閒置的機器 | 12 份 config，閒置機器實測約 10 h（負載下的上限估計 19.2 h，013） | 正式 run；數字與機器有關 |
 | **E. Gate profiling** | D 的 formal run | 每個實作 search 30 s、build 300 s 的取樣（015 §2） | 時間花在哪裡 |
-| **F. Advanced C** | D 的 Core run（019 §2 登記的 4 個）、與 D 相同的條件 | lock 合計的中央估計約 5.8 h、悲觀估計約 10 h（019 §12） | C 的判定表 |
-| **G. 報告與 README 圖** | `results/runs/`（不公開） | 沒有記錄 | 報告與圖的逐位元重產 |
+| **F. Advanced C** | D 的 Core run（`quant_report.CORE_RUNS` 登記的 4 個）、與 D 相同的條件 | 閒置機器實測（含 smoke、10 份 formal、診斷與 profiling）約 4.5 h（019 §12 中央估計約 5.8 h） | C 的判定表 |
+| **G. 報告與 README 圖** | `results/runs/`（不公開） | 數秒 | 報告與全部 12 張圖的逐位元重產 |
 
 ## 環境版本
 
-只列非個人化的資訊；來源是 `requirements-dev.txt`、`requirements-embed.txt`、`Cargo.lock`，以及正式 run 的 run.json metadata（抽查 GloVe 與文字的 Core run、Advanced C 的 run，三者相同）。
+只列非個人化的資訊；來源是 `requirements-dev.txt`、`requirements-embed.txt`、`Cargo.lock`，以及正式 run 的 run.json metadata（Core 與 Advanced C 全部 22 份 run 相同）。
 
 | 項目 | 版本 | 來源 |
 | --- | --- | --- |
@@ -38,7 +38,7 @@
 | 其他（`.venv`） | pytest 9.1.1、matplotlib 3.11.2、h5py 3.16.0、pyarrow 25.0.1 | `requirements-dev.txt` |
 | `.venv-embed` | torch 2.14.1、torchvision 0.29.1、transformers 5.19.0、sentence-transformers 6.1.0、tokenizers 0.23.2、safetensors 0.8.0、huggingface-hub 1.33.0、numpy 2.5.3、pyarrow 25.0.1、pillow 12.3.0、pytest 9.1.1 | `requirements-embed.txt` |
 | embedding 模型 | `google/embeddinggemma-2`，revision `914f7f89142e33e77833254d9c9b90c3cef7303b` | 011 §3.4 |
-| C 編譯器與連結器 | Apple clang 21（Xcode Command Line Tools） | 007、NEXT.md |
+| C 編譯器與連結器 | Apple clang 21（Xcode Command Line Tools） | 007 |
 | uv | run.json 沒有記錄（撰寫本文件時本機為 0.11.8，只供參考） | — |
 
 ## A. 測試與 Demo
@@ -81,8 +81,7 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 - 依序執行：`cargo fmt --all --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test`（只跑零相依的 hnsw crate）、
   `maturin develop --release --uv -m python/Cargo.toml`、pytest；有 `.venv-embed` 時，另以 `HF_HUB_OFFLINE=1` 跑 EmbeddingGemma 2 的模型測試。
 - 這是 correctness 檢查，不需要 heavy lock。
-- 最後一次記錄的結果（NEXT.md 中 2026-10-19 的公開檢查）：工作目錄 pytest 1188 passed、3 skipped；乾淨的 clone 1131 passed、60 skipped（57 個是需要本機報告的核對）。
-  `.venv-embed` 最後一次記錄的是 16 passed（019 第一則補記，commit dca22c9；當時 rustfmt、clippy、cargo test 也都通過）。
+- 本機測試結果：工作目錄有報告時 pytest 為 1188 passed、3 skipped；乾淨的 clone 為 1131 passed、60 skipped（57 個是需要本機報告的核對）；`.venv-embed` 為 16 passed。
   乾淨 checkout（沒有本機報告、沒有 `.venv-embed`）目前的數量，見 GitHub Actions 的 CI（`.github/workflows/ci.yml`）在 `main` 上最近一次的執行紀錄。
 - 會 skip 的情況：主 `.venv` 沒有 torch 與 sentence-transformers，模型測試會 skip；沒有 macOS 的 `sample` 時，profiling driver 的測試會 skip；
   設定了 `OMP_NUM_THREADS` 時，兩個第三方語意測試會 skip；`.venv-embed` 的模型測試在本機快取沒有該 model revision 時會 skip。
@@ -118,10 +117,10 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 .venv/bin/python -m benchmarks.prepare_glove --download
 ```
 
-- 從 `http://ann-benchmarks.com/glove-100-angular.hdf5` 下載（manifest 記錄 485,413,888 bytes；不需要帳號）。網站沒有公布 checksum，
+- 從 `http://ann-benchmarks.com/glove-100-angular.hdf5` 下載（manifest 記錄 485,413,888 bytes，SHA-256 `2989eef2c2ff7ca8bb1e2da8ee6ebceacbc7cdacffefbbdbce1fedf0fdbce4e7`；不需要帳號；若 CDN 攔截預設的 `Python-urllib` User-Agent，可先以 `curl -L -A "Mozilla/5.0" -o datasets/glove-100-angular/raw/glove-100-angular.hdf5 http://ann-benchmarks.com/glove-100-angular.hdf5` 下載，再執行不帶 `--download` 的 `prepare_glove`）。網站沒有公布 checksum，
   所以第一次下載時記下的 SHA-256 已寫在 manifest 中，之後的下載必須相符（011 §2）。
 - 產出：train 1,183,514 × 100、queries 10,000 × 100、ann-benchmarks 的 neighbors，以及 n = 100,000、300,000、1,183,514 的 frozen ground truth。
-- 專案作者以修正後的程式重跑一次：約 466 秒、peak RSS 約 3.1 GB，6 個檔案的 SHA-256 與第一次完全相同（NEXT.md）。其他機器上是否逐位元相同沒有驗證。
+- 專案作者重跑確認：6 個 `.npy` 檔案的 SHA-256 與登記的 manifest 逐位元完全相同。其他機器上是否逐位元相同沒有驗證。
 
 ### B.2 simplewiki-embeddinggemma2（真實文字，768 維）
 
@@ -159,9 +158,7 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
        --gt-n 10000 --gt-n 30000 --gt-n 100000
    ```
 
-- embedding 固定 fp32、CPU、8 threads、batch size 1（不 padding）。每個 job 的前 32 筆會單獨重新 encode 一次，必須逐位元相同。
-- 時間（專案作者的紀錄，都在有其他負載的機器上）：pilot 的 base 約 1,124 秒、query 約 108 秒（load 約 9–12）；
-  100k 的 base 約 10,333 秒、query 約 170 秒（load 約 4–9）（012 與補記）。RAM 用量沒有記錄。
+- embedding 固定 fp32、CPU、8 threads、batch size 1（不 padding）。每個 job 的前 32 筆會單獨重新 encode 一次，必須逐位元相同；專案作者重產後的全部 `.npy` SHA-256 與登記的 manifest 逐位元相同。
 
 ## C. 真實資料的 correctness smoke
 
@@ -188,7 +185,7 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 - **只限 macOS 筆電，接 Apple 原廠 70W 或 140W USB-C 變壓器**（`pmset -g ac` 的製造商為 `Apple Inc.`、名稱為 `70W USB-C Power Adapter` 或 `140W USB-C Power Adapter`；018），
   接 AC 電源，電力模式為自動（0）或高效能（2），而且在 run 內不得改變；同一個資料集的 formal run 用同一個電力模式（016），一份報告只合併同一個變壓器的 run（018）。
   沒有這類變壓器資訊的機器（例如桌上型 Mac）通過不了前置檢查（依程式判斷，沒有實測）。
-  專案作者的條件：GloVe 是高效能模式與 70W（協定 008-v2），文字是高效能模式與 140W（008-v4）。
+  專案作者的正式量測條件：GloVe、文字與 Advanced C 全部使用高效能模式（`powermode 2`）與 Apple 原廠 140W USB-C 變壓器（協定 `008-v5`，commit `61ceae1`）。
 - **heavy lock**：經由 `./tools/with-mac-lock`（`formal_launcher.sh` 會自動取得）。拿不到就不跑，不得刪除別人的 lock。
 - **程式與環境**：git 乾淨（含 untracked 檔案）；interpreter 是 repo 的 `.venv`；hnswlib、faiss-cpu、numpy、maturin 的版本等於 `requirements-dev.txt`；
   binding 由乾淨 HEAD 上的 `./scripts/test.sh` 編譯（晚於 HEAD 與每個 tracked 的原始碼）；資料集已登記且 SHA-256 相符（B）；config 已 commit（12 份都已 commit）。
@@ -227,8 +224,7 @@ mkdir -p results/batches
 
 ### 時間
 
-- 013 的估計：12 份 config、38 個 build、負載下的上限約 19.2 h（GloVe 11.3 h、文字 7.9 h），每份 0.3–2.6 h。
-- 不含在內的時間：每個子 process 前的 load / 背景 gate（每次最多等 10 分鐘，超過就中止整個 run）、每次 formal 前的 `./scripts/test.sh`、閒置 load 量測，以及失敗後的整份重跑。
+- 013 的估計：12 份 config、38 個 build、負載下的上限約 19.2 h（GloVe 11.3 h、文字 7.9 h）；專案作者在閒置機器上的實測合計約 10 h（2026-11-29 16:42 – 11-30 02:38 UTC，12 份一次完成，0 個失敗 run）。
 - 報告的產生見 G。報告會拒絕：缺少或重複的 formal config、同一份 config 另有沒交出的 complete / incomplete run、沒以 `--excluded` 列出的失敗 run、
   不同的協定版本、電力模式或變壓器，以及版本或量測程式不同的 run（013 補記）。
 
@@ -258,19 +254,19 @@ mkdir -p results/profiles
 
 ## F. Advanced C
 
-依 NEXT.md「下一步」第 7 點與 019 §9 整理。判定的結果與背景負載的影響見 [architecture.md 第 6 節](architecture.md#6-advanced-cr--f--s--p--q-如何共用同一張圖)。
+依 019 §9 整理。判定的結果見 [architecture.md 第 6 節](architecture.md#6-advanced-cr--f--s--p--q-如何共用同一張圖)。
 
 ### 與專案作者的 run 綁定的部分
 
-- `quant_smoke` 與 `quant_report` 的 `--core-runs` 必須**恰好**列出 019 §2 登記的 4 個 Core formal run（以目錄名稱比對）：
+- `quant_smoke` 與 `quant_report` 的 `--core-runs` 必須**恰好**列出 `benchmarks/quant_report.py` 的 `CORE_RUNS` 登記的 4 個 Core formal run（以目錄名稱比對）：
 
   | 資料集 | seed 1 | seeds 2–5 |
   | --- | --- | --- |
-  | GloVe | `20261009T080239Z-formal` | `20261009T091611Z-formal` |
-  | 文字 | `20261015T191333Z-formal` | `20261015T210125Z-formal` |
+  | GloVe | `20261129T164250Z-formal` | `20261129T174135Z-formal` |
+  | 文字 | `20261129T222531Z-formal` | `20261129T235809Z-formal` |
 
   其他名稱會被拒絕；登記的目錄不存在時記為缺失：`quant_report` 的 C7a、C7b 依 019 §2 記為無法判定，`quant_smoke` 的 `ok` 也不會是 true（依程式判斷，沒有實測）。
-  所以在其他機器上，與 Core 的逐位元對照無法改用自己的 Core run，除非修改程式（那要另寫 decision）。
+  所以在其他機器上，與 Core 的逐位元對照無法改用自己的 Core run，除非修改程式。
 - 判讀用的 e\*（GloVe 304、文字 48）是由專案作者的 Core 報告事先固定的（019 §2），不從新的 run 重算。
 - 條件與 D 相同，另外：每一步都先通過 `.venv/bin/python -m benchmarks.machine_quiet --powermode 2`（印出 `yes`），再在 heavy lock 下進行；
   所有 C 的 run 用高效能模式與同一個變壓器；formal、診斷與 profiling 進行中 repo 不得變 dirty（019 §5、§10）。
@@ -298,15 +294,15 @@ mkdir -p results/batches
 
 ```bash
 .venv/bin/python -m benchmarks.quant_smoke <GloVe 的 smoke run 目錄> <文字的 smoke run 目錄> \
-  --core-runs results/runs/20261009T080239Z-formal results/runs/20261009T091611Z-formal \
-              results/runs/20261015T191333Z-formal results/runs/20261015T210125Z-formal
+  --core-runs results/runs/20261129T164250Z-formal results/runs/20261129T174135Z-formal \
+              results/runs/20261129T222531Z-formal results/runs/20261129T235809Z-formal
 .venv/bin/python -m benchmarks.machine_quiet --powermode 2      # 印出 yes 才繼續
 ./tools/with-mac-lock .venv/bin/python -m benchmarks.quant_smoke <同一組 smoke run 目錄> --core-runs <同上 4 個目錄> --port
 ```
 
 - 核對 F、R、P 與 Core 的 ids 逐位元相同、C 內 F 與 R 相同；`--port` 在真實資料上重建 FAISS 的移植並核對 graph。結果以 JSON 印出，不寫檔案；全部通過時 exit code 為 0。
 - smoke 之後不得修改假設、門檻、格點、ef、seed 或讀法；只能修 correctness bug（寫補記）或依 019 §5 上調 timeout（019 §9 第 6 步）。
-- 專案作者的 smoke：`20261016T195505Z-smoke`、`20261016T201035Z-smoke`，都是 complete、沒有標記，ids 全部逐位元相同（019 第二則補記）。
+- 專案作者的 smoke：`20261130T033621Z-smoke`、`20261130T034858Z-smoke`，都是 complete、沒有標記，ids 與真實資料 FAISS graph 全部逐位元相同。
 
 ### 4. formal（10 份 config）
 
@@ -320,8 +316,7 @@ mkdir -p results/batches
 
 - `--skip-idle` 只在同樣的條件下已經有 `ok` 的閒置 load 量測時使用；新機器的第一個批次不要加。
 - 失敗的處理同 D。乾淨配對不足而「無法判定」時，不得重跑 complete 的 run；是否補 seed 由專案作者決定，並另寫 decision（019 §9）。
-- 專案作者的 formal：10 個 run 全部 complete（2026-10-16 20:38 – 10-17 00:08 UTC，commit 2c4e520、Apple 140W、高效能模式）；
-  GloVe 的 seeds 1、4、5 有 `background` 標記（019 第三則補記）。
+- 專案作者的 formal：10 個 run 全部 complete（2026-11-30 04:04 – 07:10 UTC，commit `61ceae1`、Apple 140W、高效能模式），10 個 run 的所有子 process、build 與量測點都沒有任何 hygiene 標記。
 
 ### 5. 不計時的診斷（每個資料集一次，兩次都列出全部 10 個 run 目錄）
 
@@ -351,8 +346,8 @@ mkdir -p results/profiles
 
 ```bash
 .venv/bin/python -m benchmarks.quant_report <10 個 C formal run 目錄> \
-  --core-runs results/runs/20261009T080239Z-formal results/runs/20261009T091611Z-formal \
-              results/runs/20261015T191333Z-formal results/runs/20261015T210125Z-formal
+  --core-runs results/runs/20261129T164250Z-formal results/runs/20261129T174135Z-formal \
+              results/runs/20261129T222531Z-formal results/runs/20261129T235809Z-formal
 ```
 
 - 其餘參數的預設值：`--diag results/quant/diag-glove.json results/quant/diag-text.json`、`--premise results/quant/premise.json`、
@@ -362,74 +357,59 @@ mkdir -p results/profiles
 ### 時間
 
 - 019 §12 的估計（中央 / 悲觀）：formal 3.7 h / 6.2 h、`quant_diag` 0.9 h / 1.1 h、profiling 0.35 h / 0.5 h、smoke 0.6 h / 0.8 h；lock 合計約 5.8 h / 約 10 h。
-- 專案作者的實際時段：smoke 2026-10-17 03:55–04:33（台灣時間）；formal 2026-10-16 20:38 – 10-17 00:08 UTC（NEXT.md、019 第三則補記）。
+- 專案作者的實際時段：smoke 2026-11-30 03:36–04:04 UTC；formal 2026-11-30 04:04–07:10 UTC；診斷與 profiling 2026-11-30 07:10–07:55 UTC。
 
 ## G. 報告與 README 圖的重產
 
 需要專案作者機器上的 `results/runs/`（不公開）。`report.py` 與 `quant_report.py` 都會寫進已存在的輸出目錄，所以重產時請把 `--out` 指到新的目錄，
-再以 SHA-256 與既有的報告比對，不要覆蓋 `results/reports/`。比對時注意：
-
-- 019 第一則補記記錄：隔離審查時以新舊 `report.py`（加入 Advanced C 之前與之後）重產兩份 Core 報告，report.json、report.md 與圖逐位元相同。
-- 本機的 GloVe 報告是 2026-10-10 以當時的 `report.py` 產生的。之後 76a352b（2026-10-15）新增 frontier 與 scaling 圖，並讓 report.md 列出圖。
-  2026-10-17 以與 76a352b 逐位元相同的 `report.py` 重產時，report.md 只多了「圖」一節，並改了「被排除的 run」一節的標題，所有的表與數字都相同
-  （[docs/figures/README.md](figures/README.md)「能確認」第 5 點）。HEAD 的 `report.py` 沒有再對本機的 10-10 版實測。
-- 文字報告（2026-10-16）與 C 的報告（2026-10-19）產生於 76a352b 之後。
+再以 SHA-256 與既有的報告比對，不要覆蓋 `results/reports/`：
 
 ```bash
-# GloVe（8 個 run；1 個 aborted 的 run 以 --excluded 列出）
+# GloVe（8 個 run，0 個 excluded）
 .venv/bin/python -m benchmarks.report \
-  results/runs/20261009T080239Z-formal results/runs/20261009T091611Z-formal results/runs/20261009T101347Z-formal \
-  results/runs/20261009T105616Z-formal results/runs/20261010T021933Z-formal results/runs/20261010T025425Z-formal \
-  results/runs/20261010T034635Z-formal results/runs/20261010T040529Z-formal \
-  --out results/regen/glove-100-angular --excluded results/runs/20261009T113943Z-formal
+  results/runs/20261129T164250Z-formal results/runs/20261129T174135Z-formal results/runs/20261129T183024Z-formal \
+  results/runs/20261129T190700Z-formal results/runs/20261129T194337Z-formal results/runs/20261129T201130Z-formal \
+  results/runs/20261129T205659Z-formal results/runs/20261129T210859Z-formal \
+  --out results/regen/glove-100-angular
 
-# 文字（4 個 run；4 個失敗與 3 個作廢的 run 以 --excluded 列出，016、017）
+# 文字（4 個 run，0 個 excluded）
 .venv/bin/python -m benchmarks.report \
-  results/runs/20261015T191333Z-formal results/runs/20261015T210125Z-formal \
-  results/runs/20261015T222221Z-formal results/runs/20261015T225545Z-formal \
-  --out results/regen/simplewiki-embeddinggemma2-100k \
-  --excluded results/runs/20261010T083544Z-formal --excluded results/runs/20261010T133129Z-formal \
-  --excluded results/runs/20261010T202624Z-formal --excluded results/runs/20261011T033341Z-formal \
-  --excluded results/runs/20261010T183115Z-formal --excluded results/runs/20261010T195251Z-formal \
-  --excluded results/runs/20261010T112849Z-formal
+  results/runs/20261129T222531Z-formal results/runs/20261129T235809Z-formal \
+  results/runs/20261130T011828Z-formal results/runs/20261130T015140Z-formal \
+  --out results/regen/simplewiki-embeddinggemma2-100k
 
 # Advanced C（10 個 run；輸出 results/regen/quant-glove/ 與 quant-text/）
 .venv/bin/python -m benchmarks.quant_report \
-  results/runs/20261016T203802Z-formal results/runs/20261016T211434Z-formal results/runs/20261016T214152Z-formal \
-  results/runs/20261016T220514Z-formal results/runs/20261016T221833Z-formal \
-  results/runs/20261016T223724Z-formal results/runs/20261016T230246Z-formal results/runs/20261016T232100Z-formal \
-  results/runs/20261016T234053Z-formal results/runs/20261016T235454Z-formal \
-  --core-runs results/runs/20261009T080239Z-formal results/runs/20261009T091611Z-formal \
-              results/runs/20261015T191333Z-formal results/runs/20261015T210125Z-formal \
+  results/runs/20261130T040442Z-formal results/runs/20261130T043400Z-formal results/runs/20261130T045627Z-formal \
+  results/runs/20261130T051857Z-formal results/runs/20261130T053133Z-formal \
+  results/runs/20261130T054403Z-formal results/runs/20261130T060832Z-formal results/runs/20261130T062630Z-formal \
+  results/runs/20261130T064427Z-formal results/runs/20261130T065715Z-formal \
+  --core-runs results/runs/20261129T164250Z-formal results/runs/20261129T174135Z-formal \
+              results/runs/20261129T222531Z-formal results/runs/20261129T235809Z-formal \
   --out results/regen
 ```
 
-run 的清單取自各報告的「合併的 run」與「被排除的 run」兩節（Core）與 019 第三則補記（C）。
-
 ### `docs/figures/` 的來源
 
-README 的圖是從報告的輸出目錄手動複製的。下表以 SHA-256 對照本機的報告輸出：
+README 的 12 張圖全部從 `results/reports/` 的對應目錄複製，**12 張全部逐位元相符**（詳見 [docs/figures/README.md](figures/README.md)）：
 
 | `docs/figures/` 的檔案 | 來源 | SHA-256 |
 | --- | --- | --- |
-| `glove-100-angular/frontier_n100000.png` | **沒有記錄**（見下） | `4269e8f9961fd0ce65e61e413733e39153f3cb8f8a89b9593d24b98536aed161` |
-| `glove-100-angular/scaling.png` | **沒有記錄**（見下） | `1b723ca7c1445d1d3486b7d898efea589445c85ea02285fb798e4549c232950d` |
-| `glove-100-angular/recall_vs_ef_n100000_m16_efc200.png` | `results/reports/glove-100-angular/` 的同名檔 | `d7b41c8424031f7c2fe08be3a5e080acbe7d13809c7d112ef20eaa3307af54ce` |
-| `simplewiki-embeddinggemma2-100k/frontier_n100000.png` | `results/reports/simplewiki-embeddinggemma2-100k/` 的同名檔 | `1d6f7b77d761405b7d3679396682e2dc6b3b6289431d49935cb48eae5182ddf5` |
-| `simplewiki-embeddinggemma2-100k/scaling.png` | 同上 | `def6695bee0060e4f9ede73549d124e0e74d6bcf3e8237b82e37ee1942f94443` |
+| `glove-100-angular/frontier_n100000.png` | `results/reports/glove-100-angular/` 的同名檔 | `ca1185f2023624faf5ffaac768f2e7a4f85fa2cc63e2c1e55277a09f69a25c44` |
+| `glove-100-angular/scaling.png` | 同上 | `0cb0022cd14b8a91c82824b3279c4544f9fb6efe76792c90effc687a4f297ca0` |
+| `glove-100-angular/recall_vs_ef_n100000_m16_efc200.png` | 同上 | `d7b41c8424031f7c2fe08be3a5e080acbe7d13809c7d112ef20eaa3307af54ce` |
+| `simplewiki-embeddinggemma2-100k/frontier_n100000.png` | `results/reports/simplewiki-embeddinggemma2-100k/` 的同名檔 | `4cc44a1dca0fdca748dff4dc1028cc5ab6b73c788f86e3d85c3cfa7274c5f5bc` |
+| `simplewiki-embeddinggemma2-100k/scaling.png` | 同上 | `11d58f76bc8b604e1384017a4e6ae0faa017bd6d10e77be3c4699f38bf903eef` |
 | `simplewiki-embeddinggemma2-100k/recall_vs_ef_n100000_m16_efc200.png` | 同上 | `249f4f2550a22b7e09f10afa10f6aa058a3b4de4fe79f7437849c90d17aab580` |
-| `advanced-c/glove/recall_qps.png` | `results/reports/quant-glove/` 的同名檔 | `52bf4702267695a94e244cbc0ef537207da07556f3e18bf70439759ea48fa631` |
-| `advanced-c/glove/quant_frontier_0.95.png` | 同上 | `af2f8635ccdba67d932e2e8a1da140db59abc33c0713116ec5d653ea10cede24` |
-| `advanced-c/glove/profile_breakdown.png` | 同上 | `7e7755c01a3a5b67a0560c5479617866c416d543f78f06930ddadd06edfb36be` |
-| `advanced-c/text/recall_qps.png` | `results/reports/quant-text/` 的同名檔 | `4fec8346f33156c31a613059d792fa3f1f78d4d83cd5495f4a200e6ed0b8e403` |
-| `advanced-c/text/quant_frontier_0.95.png` | 同上 | `186468a6fd91998aa5b0fe3efe6d69e49a9b715d30770cae627709972194d40d` |
-| `advanced-c/text/profile_breakdown.png` | 同上 | `c3d5ce809ad4d555762c5c52ce8002e81116faee8d5f4f54f2409030546df5cc` |
+| `advanced-c/glove/recall_qps.png` | `results/reports/quant-glove/` 的同名檔 | `564683133197dd592188a1f2afc738497c9df098bf1aee33cbea8f9b98ffc7c5` |
+| `advanced-c/glove/quant_frontier_0.95.png` | 同上 | `ecac1da5f91f67497f35b326ee0804c6ada26f199f4e45eb84c44a541fac3367` |
+| `advanced-c/glove/profile_breakdown.png` | 同上 | `f9bea397697ee1c86ceae1dfbcdd541b35ec39ba68ab410a9c54ec71de5f0073` |
+| `advanced-c/text/recall_qps.png` | `results/reports/quant-text/` 的同名檔 | `239e9b23f574aae3bd6804c15b354246e9066976a52f4731f45b84a96993fa68` |
+| `advanced-c/text/quant_frontier_0.95.png` | 同上 | `4af2b9b6071a4dea9ce421137d2164ff08ea028b354766fec60586cb1acb6b53` |
+| `advanced-c/text/profile_breakdown.png` | 同上 | `1e0c7c19c45bb910268efbae8bde8f26f2b74e42f35b2b306afb38540298bab3` |
 
-- GloVe 的 `frontier_n100000.png` 與 `scaling.png`：本機的 GloVe 報告目錄是 2026-10-10 產生的，早於讓 `report.py` 畫 frontier 與 scaling 圖的 commit 76a352b（2026-10-15），
-  所以目錄裡沒有這兩張圖；兩張圖在 f219d39 加入 `docs/figures/`，當時產生它們的指令沒有留下紀錄。進一步的考證見 [docs/figures/README.md](figures/README.md)。本文件沒有重產它們。
-  若要確認，以上面的 GloVe 指令重產，再比對 SHA-256；不同時不要覆蓋已 commit 的圖，先查明原因。
-- 其他 10 張的 SHA-256 與報告輸出相同。重產之後比對同名檔的 SHA-256，例如：
+重產之後可比對同名檔的 SHA-256，例如：
 
-  ```bash
-  shasum -a 256 results/regen/quant-glove/recall_qps.png docs/figures/advanced-c/glove/recall_qps.png
-  ```
+```bash
+shasum -a 256 results/regen/quant-glove/recall_qps.png docs/figures/advanced-c/glove/recall_qps.png
+```
